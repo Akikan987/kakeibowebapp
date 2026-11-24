@@ -185,15 +185,32 @@ test('Integration API is uncached same-origin authenticated and exposes only bou
     return new Response(JSON.stringify({ ok: true }), { status: 200 })
   }
   try {
-    await gmailRequest('cookie', 'gmail/settings', { enabled: false })
+    await gmailRequest({ uid: 'test-owner', token: 'cookie' }, 'gmail/settings', { enabled: false })
     assert.equal(init?.cache, 'no-store')
     assert.equal(init?.credentials, 'same-origin')
     assert.equal((init?.headers as Record<string, string>)['X-Kakeibo-Session'], 'cookie')
+    assert.equal((init?.headers as Record<string, string>)['X-Kakeibo-Expected-Uid'], 'test-owner')
     assert.equal((init?.headers as Record<string, string>).Authorization, undefined)
     globalThis.fetch = async () => new Response('<h1>server error</h1>', { status: 500 })
-    await assert.rejects(gmailRequest('cookie', 'gmail/status'), /Gmail連携の操作に失敗しました/u)
+    await assert.rejects(gmailRequest({ uid: 'test-owner', token: 'cookie' }, 'gmail/status'), /Gmail連携の操作に失敗しました/u)
   } finally { globalThis.fetch = original }
 })
+test('all Gmail actions send the displayed UID and distinguish account change from candidate conflict', async t => {
+  const { GmailAccountChangedError } = await import('../src/imports/gmail.ts')
+  let calls = 0
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    calls++
+    assert.equal(new Headers(options.headers).get('X-Kakeibo-Expected-Uid'), 'displayed-A')
+    return Response.json({ detail: 'account mismatch' }, { status: 409, headers: { 'X-Kakeibo-Account-Changed': '1' } })
+  })
+  const account = { uid: 'displayed-A', token: 'cookie' }
+  await assert.rejects(gmailRequest(account, 'gmail/candidates'), GmailAccountChangedError)
+  await assert.rejects(gmailRequest(account, 'gmail/disconnect', {}), GmailAccountChangedError)
+  await assert.rejects(createGmailCompletion()(account.uid, account.token), GmailAccountChangedError)
+  await assert.rejects(gmailRequest(null, 'gmail/settings', {}), GmailAccountChangedError)
+  assert.equal(calls, 3)
+})
+
 test('Gmail candidate review posts an explicit date and validates corrected fields and source', async () => {
   const original = globalThis.fetch
   const expectedSource = `financial-message:v1:${'c'.repeat(64)}`
@@ -206,25 +223,25 @@ test('Gmail candidate review posts an explicit date and validates corrected fiel
       return new Response(JSON.stringify({ id: 'candidate-1', createdAt: 12, candidate: corrected, source }), { status: 200 })
     }
     const corrections = { merchant: corrected.merchant, amountYen: corrected.amountYen }
-    const reviewed = await reviewGmailCandidate('session', 'candidate-1', 1790825696000, expectedSource, corrections)
+    const reviewed = await reviewGmailCandidate({ uid: 'test-owner', token: 'session' }, 'candidate-1', 1790825696000, expectedSource, corrections)
     assert.equal(input, '/integrations/gmail/candidates/candidate-1/review')
     assert.deepEqual(JSON.parse(String(init?.body)), { purchasedAtMillis: 1790825696000, expectedSource, ...corrections })
     assert.equal(reviewed.candidate.purchasedAtMillis, 1790825696000)
     assert.deepEqual(reviewed.candidate, corrected)
     assert.equal(reviewed.source, source)
-    await assert.rejects(reviewGmailCandidate('session', 'candidate-1', NaN, expectedSource), /日時/u)
+    await assert.rejects(reviewGmailCandidate({ uid: 'test-owner', token: 'session' }, 'candidate-1', NaN, expectedSource), /日時/u)
     globalThis.fetch = async () => new Response(JSON.stringify({ id: 'candidate-1', createdAt: 12, candidate, source: 'not-a-source' }), { status: 200 })
-    await assert.rejects(reviewGmailCandidate('session', 'candidate-1', 1790825696000, expectedSource), /更新後/u)
+    await assert.rejects(reviewGmailCandidate({ uid: 'test-owner', token: 'session' }, 'candidate-1', 1790825696000, expectedSource), /更新後/u)
     globalThis.fetch = async () => new Response(JSON.stringify({ id: 'candidate-1', createdAt: 12, candidate: { ...candidate, purchasedAtMillis: 1790825695000 }, source: `financial-message:v1:${'a'.repeat(64)}` }), { status: 200 })
-    await assert.rejects(reviewGmailCandidate('session', 'candidate-1', 1790825696000, expectedSource), /更新後/u)
+    await assert.rejects(reviewGmailCandidate({ uid: 'test-owner', token: 'session' }, 'candidate-1', 1790825696000, expectedSource), /更新後/u)
     const wrong = { ...corrected, amountYen: 1400 }
     const wrongSource = await financialMessageSource(wrong)
     globalThis.fetch = async () => new Response(JSON.stringify({ id: 'candidate-1', createdAt: 12, candidate: wrong, source: wrongSource }))
-    await assert.rejects(reviewGmailCandidate('session', 'candidate-1', 1790825696000, expectedSource, corrections), /更新後/u)
+    await assert.rejects(reviewGmailCandidate({ uid: 'test-owner', token: 'session' }, 'candidate-1', 1790825696000, expectedSource, corrections), /更新後/u)
     globalThis.fetch = async () => new Response(JSON.stringify({ id: 'candidate-1', createdAt: 12, candidate: corrected, source: wrongSource }))
-    await assert.rejects(reviewGmailCandidate('session', 'candidate-1', 1790825696000, expectedSource, corrections), /更新後/u)
+    await assert.rejects(reviewGmailCandidate({ uid: 'test-owner', token: 'session' }, 'candidate-1', 1790825696000, expectedSource, corrections), /更新後/u)
     globalThis.fetch = async () => new Response('{}', { status: 409 })
-    await assert.rejects(reviewGmailCandidate('session', 'candidate-1', 1790825696000, expectedSource), /候補一覧を更新/u)
+    await assert.rejects(reviewGmailCandidate({ uid: 'test-owner', token: 'session' }, 'candidate-1', 1790825696000, expectedSource), /候補一覧を更新/u)
   } finally { globalThis.fetch = original }
 })
 test('Push test API requires exact accepted response and maps stale subscription to re-registration guidance', async () => {
@@ -236,12 +253,12 @@ test('Push test API requires exact accepted response and maps stale subscription
       init = options
       return new Response(JSON.stringify({ ok: true, accepted: true }), { status: 200 })
     }
-    await sendPushTest('session', 'https://push.example/subscription', 'device-id')
+    await sendPushTest({ uid: 'test-owner', token: 'session' }, 'https://push.example/subscription', 'device-id')
     assert.deepEqual(JSON.parse(String(init?.body)), { endpoint: 'https://push.example/subscription', deviceId: 'device-id' })
     globalThis.fetch = async () => new Response(JSON.stringify({ ok: true, accepted: false }), { status: 200 })
-    await assert.rejects(sendPushTest('session', 'https://push.example/subscription', 'device-id'), /受付を確認/u)
+    await assert.rejects(sendPushTest({ uid: 'test-owner', token: 'session' }, 'https://push.example/subscription', 'device-id'), /受付を確認/u)
     globalThis.fetch = async () => new Response('{}', { status: 409 })
-    await assert.rejects(sendPushTest('session', 'https://push.example/subscription', 'device-id'), /登録・再登録/u)
+    await assert.rejects(sendPushTest({ uid: 'test-owner', token: 'session' }, 'https://push.example/subscription', 'device-id'), /登録・再登録/u)
   } finally { globalThis.fetch = original }
 })
 test('Push ignores untrusted payload and fixed click opens candidate prompt without navigating existing draft', async () => {

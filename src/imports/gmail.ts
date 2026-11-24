@@ -2,7 +2,7 @@ import { MAX_ENTRY_YEN, parseYenAmount } from '../entries/amount.ts'
 import { financialMessageSource } from './source.ts'
 import { apiFetch } from '../native/http.ts'
 import type { FinancialMessageCandidate } from './smbc.ts'
-import type { PaymentMethod } from '../types.ts'
+import type { Account, PaymentMethod } from '../types.ts'
 
 /** AI mode limits automatic matching, never the user's available corrections. */
 export function gmailPaymentOptions(methods: PaymentMethod[]): PaymentMethod[] {
@@ -105,8 +105,12 @@ export function gmailCandidates(value: unknown): GmailCandidate[] {
     return { id: row.id, createdAt: row.createdAt, candidate: candidate as unknown as FinancialMessageCandidate }
   })
 }
-export async function gmailRequest<T>(token: string, path: string, body?: unknown): Promise<T> {
-  const headers: Record<string, string> = { 'X-Kakeibo-Session': 'cookie' }
+type GmailSession = Pick<Account, 'uid' | 'token'> | null
+export class GmailAccountChangedError extends Error {}
+export async function gmailRequest<T>(account: GmailSession, path: string, body?: unknown): Promise<T> {
+  if (!account?.uid || !account.token) throw new GmailAccountChangedError('アカウントを確認して画面を開き直してください')
+  const { token, uid } = account
+  const headers: Record<string, string> = { 'X-Kakeibo-Session': 'cookie', 'X-Kakeibo-Expected-Uid': uid }
   if (token !== 'cookie') headers.Authorization = `Bearer ${token}`
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   const response = await apiFetch(`/integrations/${path}`, {
@@ -114,26 +118,30 @@ export async function gmailRequest<T>(token: string, path: string, body?: unknow
     method: body === undefined ? 'GET' : 'POST', body: body === undefined ? undefined : JSON.stringify(body),
   })
   if (!response.ok) {
+    const detail: unknown = await response.json().then(value => value?.detail).catch(() => undefined)
+    if (response.status === 409 && response.headers.get('X-Kakeibo-Account-Changed') === '1') {
+      throw new GmailAccountChangedError('アカウントが切り替わりました。画面を開き直してください')
+    }
     let message = 'Gmail連携の操作に失敗しました'
     if (path === 'push/test' && response.status === 409) message = 'この端末の通知登録を確認できません。現在のアカウントで通知を登録・再登録してください'
     else if (/^gmail\/candidates\/[^/]+\/review$/u.test(path) && response.status === 409) message = 'この候補は別の画面で更新されました。候補一覧を更新して、もう一度確認してください'
     else if (path === 'push/test' && response.status === 502) message = '通知サービスがテスト通知を送信できませんでした。時間をおいて再試行してください'
-    else try { const value = await response.json(); if (typeof value.detail === 'string') message = value.detail.slice(0, 500) } catch { /* Do not render arbitrary HTML responses. */ }
+    else if (typeof detail === 'string') message = detail.slice(0, 500)
     throw new Error(message)
   }
   return response.json() as Promise<T>
 }
-export const gmailCandidateAction = (token: string, id: string, action: 'dismiss' | 'imported', expenseId?: string) =>
-  gmailRequest(token, `gmail/candidates/${encodeURIComponent(id)}/action`, { action, ...(action === 'imported' && expenseId ? { expenseId } : {}) })
+export const gmailCandidateAction = (account: GmailSession, id: string, action: 'dismiss' | 'imported', expenseId?: string) =>
+  gmailRequest(account, `gmail/candidates/${encodeURIComponent(id)}/action`, { action, ...(action === 'imported' && expenseId ? { expenseId } : {}) })
 
-export async function reviewGmailCandidate(token: string, id: string, purchasedAtMillis: number, expectedSource: string, corrections: { merchant?: string; amountYen?: number } = {}): Promise<ReviewedGmailCandidate> {
+export async function reviewGmailCandidate(account: GmailSession, id: string, purchasedAtMillis: number, expectedSource: string, corrections: { merchant?: string; amountYen?: number } = {}): Promise<ReviewedGmailCandidate> {
   if (!Number.isSafeInteger(purchasedAtMillis) || purchasedAtMillis <= 0 || !Number.isFinite(new Date(purchasedAtMillis).getTime()) || !/^financial-message:v1:[a-f0-9]{64}$/u.test(expectedSource)) {
     throw new Error('日時を確認してください')
   }
   const { merchant, amountYen } = corrections
   if (merchant !== undefined && (!merchant.trim() || merchant !== merchant.trim() || merchant.length > GMAIL_MERCHANT_LIMIT || /\p{Cc}/u.test(merchant))) throw new Error('利用先を確認してください')
   if (amountYen !== undefined && (!Number.isSafeInteger(amountYen) || amountYen < 1 || amountYen > MAX_ENTRY_YEN)) throw new Error('金額を確認してください')
-  const value = record(await gmailRequest<unknown>(token, `gmail/candidates/${encodeURIComponent(id)}/review`, { purchasedAtMillis, expectedSource, merchant, amountYen }))
+  const value = record(await gmailRequest<unknown>(account, `gmail/candidates/${encodeURIComponent(id)}/review`, { purchasedAtMillis, expectedSource, merchant, amountYen }))
   if (value.id !== id || typeof value.source !== 'string' || !/^financial-message:v1:[a-f0-9]{64}$/u.test(value.source) || typeof value.createdAt !== 'number' || !Number.isFinite(value.createdAt)) {
     throw new Error('更新後のGmail候補を確認できませんでした。候補一覧を更新してください')
   }
@@ -147,8 +155,8 @@ export async function reviewGmailCandidate(token: string, id: string, purchasedA
   return { ...validated, source: value.source }
 }
 
-export async function sendPushTest(token: string, endpoint: string, deviceId: string): Promise<void> {
-  const value = await gmailRequest<unknown>(token, 'push/test', { endpoint, deviceId })
+export async function sendPushTest(account: GmailSession, endpoint: string, deviceId: string): Promise<void> {
+  const value = await gmailRequest<unknown>(account, 'push/test', { endpoint, deviceId })
   if (!value || typeof value !== 'object' || (value as { ok?: unknown }).ok !== true || (value as { accepted?: unknown }).accepted !== true) {
     throw new Error('テスト通知の受付を確認できませんでした')
   }
@@ -167,7 +175,7 @@ export function createGmailCompletion() {
     const key = `${owner}:${attempt}`
     const existing = attempts.get(key)
     if (existing) return existing
-    const pending = gmailRequest(token, 'gmail/complete', {})
+    const pending = gmailRequest({ token, uid: owner }, 'gmail/complete', {})
     attempts.set(key, pending)
     return pending
   }

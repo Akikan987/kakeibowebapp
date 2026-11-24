@@ -1,4 +1,7 @@
 import { exportFile } from './native/files'
+import { csvCell } from './csv'
+import { rememberAccountDeletion } from './accountDeletionNotice'
+import { lockAndRevoke, type LogoutScope } from './logoutStatus'
 import {
   createContext,
   useCallback,
@@ -45,6 +48,8 @@ import { validateFinance } from './finance/validation'
 export type { ExpenseDraft, DraftSplit } from './entries/draft'
 import { prepareAvatar } from './avatar'
 import { matchesAccountProfileSnapshot, type AccountProfileSnapshot } from './accountProfile'
+import { ACCOUNT_KEY as LS_ACCOUNT, pageIsCurrent, pageMatches, pageSetting, prepareAccountLedger,
+  readAccount, requestGuestSignIn, restartLedgerPage } from './ledgerSession'
 import {
   activeCategories,
   activeBudgets,
@@ -62,8 +67,6 @@ import {
   db,
   dedupeCategories,
   seedCategoriesIfEmpty,
-  removeUnusedGuestPresets,
-  seedNewAccountCategories,
   seedPaymentMethodsIfEmpty,
 } from './db'
 import { computeCardWithdrawals, computePrepaidBalances } from './payments'
@@ -96,27 +99,12 @@ import {
   type Settlement,
 } from './types'
 
-const LS_ACCOUNT = 'kakeibo.account'
 const LS_OFFLINE = 'kakeibo.offline'
-const LS_LAST_SYNC = 'kakeibo.lastSync'
-const LS_OWNER = 'kakeibo.dataOwner'
-const LS_DIRTY = 'kakeibo.syncPending'
 
 const monthKeyOf = (year: number, month: number) =>
   `${year}-${String(month).padStart(2, '0')}`
 const recurringSource = (templateId: string, year: number, month: number) =>
   `recurring:${templateId}:${monthKeyOf(year, month)}`
-
-const readAccount = (): Account | null => {
-  try {
-    const raw = localStorage.getItem(LS_ACCOUNT)
-    if (!raw) return null
-    const account = JSON.parse(raw) as Account
-    return { ...account, avatarDataUrl: account.avatarDataUrl ?? '' }
-  } catch {
-    return null
-  }
-}
 
 export const emptyDraft = (): ExpenseDraft => ({
   editingId: null,
@@ -206,6 +194,7 @@ interface Store {
   // アカウント
   account: Account | null
   offlineMode: boolean
+  guestAvailable: boolean
   loggedIn: boolean
   hasEntered: boolean
   lastSync: number
@@ -220,7 +209,6 @@ interface Store {
   login: (identifier: string, password: string) => Promise<MfaChallenge | undefined>
   acceptSocialAccount: (account: Account, isNewAccount?: boolean) => Promise<void>
   register: (
-    phone: string,
     email: string,
     nickname: string,
     password: string,
@@ -295,6 +283,10 @@ export const useStore = () => {
 }
 
 export function StoreProvider({ children }: { children: ReactNode }) {
+  const [loggingOut, setLoggingOut] = useState(false)
+  const logoutStarted = useRef(false)
+  const LS_LAST_SYNC = pageSetting('lastSync')
+  const LS_DIRTY = pageSetting('syncPending')
   const [cashAccounts, setCashAccounts] = useState<CashAccount[]>([])
   const [accountTransfers, setAccountTransfers] = useState<AccountTransfer[]>([])
   const [expenseRefunds, setExpenseRefunds] = useState<ExpenseRefund[]>([])
@@ -310,6 +302,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [budgets, setBudgets] = useState<Budget[]>([])
   const [cardStatements, setCardStatements] = useState<CardStatement[]>([])
   const [debts, setDebts] = useState<Debt[]>([])
+  const clearLedgerView = useCallback(() => {
+    setCashAccounts([])
+    setAccountTransfers([])
+    setExpenseRefunds([])
+    setInvitations([])
+    setExpenses([])
+    setMembers([])
+    setCategories([])
+    setSplits([])
+    setSettlements([])
+    setPaymentMethods([])
+    setPrepaidCharges([])
+    setRecurringTemplates([])
+    setBudgets([])
+    setCardStatements([])
+    setDebts([])
+  }, [])
 
   const today = new Date()
   const [month, setMonth] = useState({
@@ -320,7 +329,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [account, setAccount] = useState<Account | null>(readAccount)
   useEffect(() => { setInvitations([]) }, [account?.uid])
   const [offlineMode, setOfflineMode] = useState(
-    () => localStorage.getItem(LS_OFFLINE) === '1',
+    () => localStorage.getItem(LS_OFFLINE) === '1' && pageMatches(null),
   )
   const [lastSync, setLastSync] = useState(() =>
     Number(localStorage.getItem(LS_LAST_SYNC) ?? 0),
@@ -397,6 +406,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   /** ローカルDBから全部読み直す */
   const reload = useCallback(async () => {
+    const epoch = sessionEpoch.current
+    if (!pageIsCurrent()) return
     const [e, m, c, s, st, pm, pc, rt, b, cs, ca, at, er] = await Promise.all([
       activeExpenses(),
       activeMembers(),
@@ -412,6 +423,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       db.accountTransfers.filter((r) => !r.deleted).toArray(),
       db.expenseRefunds.filter((r) => !r.deleted).toArray(),
     ])
+    if (sessionEpoch.current !== epoch || !pageIsCurrent()) return
     e.sort((a, b) => b.purchasedAtMillis - a.purchasedAtMillis)
     m.sort((a, b) => a.name.localeCompare(b.name))
     setExpenses((old) => reuseUnchangedRows(old, e))
@@ -436,7 +448,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const savedSession = readAccount()
       const token = tokenOverride ?? savedSession?.token
       const ownerUid = savedSession?.uid
-      if (!token || !ownerUid) {
+      if (!token || !ownerUid || !pageMatches(ownerUid)) {
         if (showMessage) notify('先にログインしてください', 'error')
         return false
       }
@@ -449,7 +461,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setSyncing(true)
       try {
         const local = await readSyncSnapshot()
-        const sameOwner = () => readAccount()?.uid === ownerUid && localStorage.getItem(LS_OWNER) === ownerUid
+        const sameOwner = () => readAccount()?.uid === ownerUid && pageMatches(ownerUid)
         if (!sameOwner()) return false
         // 全件照合を維持し、同じ内容の返信だけを省く。
         // sinceのズレで古いレコードが届かない問題は再導入しない。
@@ -460,6 +472,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // 端末ごとに既定品目のIDが違うと重複するので、取り込み後にまとめる。
         // 消えた分は次回の同期で他の端末にも反映される。
         const deduped = await dedupeCategories()
+        if (!sameOwner()) return false
 
         setDebts((old) => reuseUnchangedRows(old, res.debts))
         setInvitations(res.invitations)
@@ -482,7 +495,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           localStorage.removeItem(LS_ACCOUNT)
           sessionEpoch.current += 1
           setAccount(null)
-          setDebts([])
+          clearLedgerView()
+          localStorage.setItem(LS_OFFLINE, '0')
+          restartLedgerPage()
         } else if (showMessage) {
           notify(
             `同期に失敗しました: ${err instanceof Error ? err.message : ''}`,
@@ -499,7 +514,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [account, notify, reload],
+    [account, notify, reload, clearLedgerView],
   )
 
   const autoSync = useCallback(() => {
@@ -513,11 +528,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const sessionUpgradeAttempts = useRef(new Set<string>())
   useEffect(() => {
     void (async () => {
-      const anonymous = !readAccount() && !localStorage.getItem(LS_OWNER)
+      if (!pageIsCurrent()) return
+      const anonymous = pageMatches(null)
       const seeded = anonymous ? await seedCategoriesIfEmpty(true) : false
       if (anonymous && seeded) {
         const defaults = await db.categories.toArray()
-        localStorage.setItem('kakeibo.guestCategoryPresets', String(defaults[0]?.updatedAt ?? '1'))
+        localStorage.setItem(pageSetting('guestCategoryPresets'), String(defaults[0]?.updatedAt ?? '1'))
       }
       await seedPaymentMethodsIfEmpty()
       await reload()
@@ -570,36 +586,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const applyLogin = useCallback(
     async (acc: Account, isNewAccount = false) => {
-      const owner = localStorage.getItem(LS_OWNER) ?? ''
-      // 別アカウントのローカルが残っている場合のみ消す
-      if (owner && owner !== acc.uid) await clearLocalData(isNewAccount ? true : null)
-      const guestSeededAt = Number(localStorage.getItem('kakeibo.guestCategoryPresets'))
-      if (!owner && !isNewAccount && guestSeededAt > 0) {
-        await removeUnusedGuestPresets(db, guestSeededAt > 1 ? guestSeededAt : undefined)
+      await prepareAccountLedger(acc, isNewAccount)
+      if (!pageIsCurrent()) { restartLedgerPage(); return }
+      const url = new URL(location.href)
+      if (url.searchParams.has('social')) {
+        url.searchParams.delete('social')
+        history.replaceState(history.state, '', url)
       }
-      if (isNewAccount) await seedNewAccountCategories()
-      localStorage.removeItem('kakeibo.guestCategoryPresets')
       localStorage.setItem(LS_ACCOUNT, JSON.stringify(acc))
-      localStorage.setItem(LS_OWNER, acc.uid)
       localStorage.setItem(LS_OFFLINE, '0')
-      localStorage.setItem(LS_LAST_SYNC, '0')
-      sessionEpoch.current += 1
-      setAccount(acc)
-      setOfflineMode(false)
-      setLastSync(0)
-      await reload()
+      restartLedgerPage()
     },
-    [reload],
+    [],
   )
-
-  // account 更新後に同期を走らせる
-  const pendingLoginSync = useRef(false)
-  useEffect(() => {
-    if (pendingLoginSync.current && account?.token) {
-      pendingLoginSync.current = false
-      void syncNow(false)
-    }
-  }, [account, syncNow])
 
   const authErrorText = (err: unknown) => {
     if (err instanceof ApiError) {
@@ -620,7 +619,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const acc = await apiLogin(identifier, password, true)
         if ('challenge' in acc) return acc
-        pendingLoginSync.current = true
         await applyLogin(acc)
         notify('ログインしました')
       } catch (err) {
@@ -631,14 +629,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const acceptSocialAccount = useCallback(async (acc: Account, isNewAccount = false) => {
-    pendingLoginSync.current = true
     await applyLogin(acc, isNewAccount)
     notify('ログインしました')
   }, [applyLogin, notify])
 
   const register = useCallback(
-    (phone: string, email: string, nickname: string, password: string) =>
-      apiRegister(phone, email, nickname, password),
+    (email: string, nickname: string, password: string) =>
+      apiRegister(email, nickname, password),
     [],
   )
 
@@ -651,6 +648,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       try {
         const avatarDataUrl = file ? await prepareAvatar(file) : ''
         const savedAvatar = await apiUpdateAvatar(account.token, avatarDataUrl)
+        if (!pageIsCurrent()) return false
         const updatedAccount = { ...account, avatarDataUrl: savedAvatar }
         localStorage.setItem(LS_ACCOUNT, JSON.stringify(updatedAccount))
         setAccount(updatedAccount)
@@ -677,6 +675,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!account?.token || !trimmed) return false
       try {
         const profile = await apiUpdateNickname(account.token, trimmed)
+        if (!pageIsCurrent()) return false
         const updatedAccount = { ...account, ...profile }
         localStorage.setItem(LS_ACCOUNT, JSON.stringify(updatedAccount))
         setAccount(updatedAccount)
@@ -729,6 +728,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!account?.token) return false
       try {
         const profile = await apiConfirmEmailChange(account.token, code.trim())
+        if (!pageIsCurrent()) return false
         const updatedAccount = { ...account, ...profile }
         localStorage.setItem(LS_ACCOUNT, JSON.stringify(updatedAccount))
         setAccount(updatedAccount)
@@ -776,16 +776,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const enterOffline = useCallback(() => {
+    if (!pageMatches(null) || !pageIsCurrent()) {
+      setOfflineMode(false)
+      notify('端末に保存された家計簿を開くにはログインしてください', 'error')
+      return
+    }
     localStorage.setItem(LS_OFFLINE, '1')
     setOfflineMode(true)
-  }, [])
+  }, [notify])
 
   const backToAuth = useCallback(() => {
+    requestGuestSignIn()
     localStorage.setItem(LS_OFFLINE, '0')
     setOfflineMode(false)
   }, [])
 
-  const clearSession = useCallback(() => {
+  const lockLocalSession = useCallback(() => {
+    if (!pageIsCurrent()) return
     // ローカルデータは消さない（未同期の変更を守る）
     const uid = readAccount()?.uid
     if (uid) clearDrafts(localStorage, uid)
@@ -794,40 +801,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     sessionEpoch.current += 1
     setAccount(null)
     setOfflineMode(false)
-    setDebts([])
-  }, [])
+    clearLedgerView()
+  }, [clearLedgerView])
 
-  const logout = useCallback(async () => {
-    const token = account?.token
-    if (token) await apiLogout(token).catch(() => undefined)
-    clearSession()
-    notify('ログアウトしました')
-  }, [account, clearSession, notify])
-
-  const logoutAll = useCallback(async () => {
+  const leaveAccount = useCallback(async (scope: LogoutScope) => {
+    if (logoutStarted.current) return
+    if (!pageIsCurrent()) { restartLedgerPage(); return }
     const token = account?.token
     if (!token) return
-    try {
-      await apiLogoutAll(token)
-      clearSession()
-      notify('すべての端末からログアウトしました')
-    } catch {
-      notify('全端末ログアウトに失敗しました', 'error')
-    }
-  }, [account, clearSession, notify])
+    logoutStarted.current = true
+    setLoggingOut(true)
+    await lockAndRevoke(scope, () => scope === 'all-devices' ? apiLogoutAll(token, account.uid) : apiLogout(token, account.uid), lockLocalSession)
+    restartLedgerPage()
+  }, [account, lockLocalSession])
+
+  const logout = useCallback(() => leaveAccount('this-device'), [leaveAccount])
+  const logoutAll = useCallback(() => leaveAccount('all-devices'), [leaveAccount])
 
   const deleteAccount = useCallback(
     async (currentPassword: string) => {
       const token = account?.token
       if (!token || !currentPassword) return false
       try {
-        await apiDeleteAccount(token, currentPassword)
-        await clearLocalData(true)
-        const defaults = await db.categories.toArray()
-        localStorage.setItem('kakeibo.guestCategoryPresets', String(defaults[0]?.updatedAt ?? '1'))
+        if (!pageIsCurrent()) { restartLedgerPage(); return false }
+        const result = await apiDeleteAccount(token, currentPassword, account.uid)
+        rememberAccountDeletion(result)
+        if (!pageIsCurrent()) { restartLedgerPage(); return true }
+        await clearLocalData(null)
         if (account?.uid) clearDrafts(localStorage, account.uid)
         localStorage.removeItem(LS_ACCOUNT)
-        localStorage.removeItem(LS_OWNER)
         localStorage.removeItem(LS_LAST_SYNC)
         localStorage.removeItem(LS_DIRTY)
         localStorage.setItem(LS_OFFLINE, '0')
@@ -838,9 +840,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setHasPendingChanges(false)
         setSyncError(false)
         setDebts([])
-        await seedCategoriesIfEmpty()
-        await seedPaymentMethodsIfEmpty()
-        await reload()
+        restartLedgerPage()
         notify('アカウントとサーバー上のデータを削除しました')
         return true
       } catch (err) {
@@ -1525,10 +1525,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // ---------------- バックアップ ----------------
 
   const exportCsv = useCallback(() => {
-    const escape = (value: string | number) => {
-      const text = String(value)
-      return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-    }
     const methodNames = new Map(paymentMethods.map((method) => [method.id, method.name]))
     const rows = [
       ['日時', '種類', 'タイトル', '金額（円）', '品目', '決済方法'],
@@ -1545,7 +1541,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ...expenseRefunds.map((row) => [new Date(row.refundedAtMillis).toLocaleString('ja-JP'), '返金（支出減額）', expenses.find((expense) => expense.id === row.expenseId)?.title ?? row.note, -row.amountYen, row.category, methodNames.get(row.paymentMethodId) ?? '']),
       ...accountTransfers.map((row) => [new Date(row.transferredAtMillis).toLocaleString('ja-JP'), '振替（収支対象外）', row.note, row.amountYen, '', `${cashAccounts.find((a) => a.id === row.fromAccountId)?.name ?? ''} → ${cashAccounts.find((a) => a.id === row.toAccountId)?.name ?? ''}`]),
     ]
-    const csv = `\uFEFF${rows.map((row) => row.map(escape).join(',')).join('\r\n')}`
+    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`
     const d = new Date()
     const p = (n: number) => String(n).padStart(2, '0')
     void exportFile(csv, `kakeibo-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}.csv`, 'text/csv;charset=utf-8')
@@ -1980,8 +1976,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       ),
     account,
     offlineMode,
+    guestAvailable: pageMatches(null) && pageIsCurrent(),
     loggedIn: !!account?.token,
-    hasEntered: !!account?.token || offlineMode,
+    hasEntered: (!!account?.token || offlineMode) && pageMatches(account?.uid ?? null) && pageIsCurrent(),
     lastSync,
     syncing,
     hasPendingChanges,
@@ -2039,5 +2036,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     importJson,
   }
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={value}>{loggingOut
+    ? <main role="status">この端末の家計簿を閉じました。サーバーでのログアウトを確認しています。</main>
+    : children}</Ctx.Provider>
 }

@@ -39,10 +39,10 @@ test('外部認証の初回登録は専用のエンドポイントを使う', as
     assert.equal(options.method, 'POST')
     assert.equal(options.headers['X-Kakeibo-Session'], 'cookie')
     assert.equal(options.headers['X-Kakeibo-Registration'], 'email-v1')
-    assert.equal(JSON.parse(options.body).password, 'test-password')
+    assert.deepEqual(JSON.parse(options.body), { email: 'test@example.com', nickname: 'test', password: 'test-password' })
     return Response.json({ status: 'verification_required', verification_id: 'verify-1' })
   })
-  assert.deepEqual(await apiSocialRegister('test', 'test@example.com', 'test', 'test-password'), {
+  assert.deepEqual(await apiSocialRegister('test@example.com', 'test', 'test-password'), {
     status: 'verification_required', verification_id: 'verify-1',
   })
 })

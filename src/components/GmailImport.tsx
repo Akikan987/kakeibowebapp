@@ -5,7 +5,7 @@ import { emptyDraft, useStore, type ExpenseDraft } from '../store'
 import { PAYMENT_TYPE_LABELS, TYPE_EXPENSE } from '../types'
 import { matchSmbcPayment } from '../imports/smbc'
 import { financialMessageSource } from '../imports/source'
-import { GMAIL_CONNECTIONS_URL, GMAIL_MERCHANT_LIMIT, gmailAiStatusSummary, gmailCandidateAction, gmailCandidates, gmailCardReviewDetails, gmailDateToInput, gmailDisconnectOutcome, gmailPaymentOptions, gmailPaymentTypeMismatch, gmailRequest, googleAuthorizationUrl, pushApplicationKey, pushDeviceId, reviewGmailCandidate, sendPushTest, type GmailCandidate, type GmailDisconnectOutcome, type GmailStatus } from '../imports/gmail'
+import { GmailAccountChangedError, GMAIL_CONNECTIONS_URL, GMAIL_MERCHANT_LIMIT, gmailAiStatusSummary, gmailCandidateAction, gmailCandidates, gmailCardReviewDetails, gmailDateToInput, gmailDisconnectOutcome, gmailPaymentOptions, gmailPaymentTypeMismatch, gmailRequest, googleAuthorizationUrl, pushApplicationKey, pushDeviceId, reviewGmailCandidate, sendPushTest, type GmailCandidate, type GmailDisconnectOutcome, type GmailStatus } from '../imports/gmail'
 import { isAndroidNative } from '../native/notifications'
 import { isHybridNative } from '../native/runtime'
 import { NativeBrowserAccountButton } from './NativeIntegration'
@@ -41,26 +41,40 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
   const [pushReady, setPushReady] = useState(false)
   const [pushSubscribed, setPushSubscribed] = useState(false)
   const generation = useRef(0)
+  const [accountChanged, setAccountChanged] = useState(false)
   useEffect(() => () => { generation.current += 1 }, [])
   useEffect(() => {
     generation.current += 1
+    setAccountChanged(false)
     setStatus(null); setItems([]); setSelected(null); setDisconnectOutcome(null)
     setStatusError(false); setStatusLoading(!!token); setError(''); setNotice(''); setBusy(false)
     setConnectConsent(false); setDiscoveryConsent(false); setTrashPermissionConsent(false); setTrashEnableConsent(false); setPushReady(false); setPushSubscribed(false)
   }, [token, s.account?.uid])
 
+  const hideStaleAccount = () => {
+    generation.current += 1
+    setAccountChanged(true)
+    setStatus(null)
+    setItems([])
+    setSelected(null)
+    setStatusLoading(false)
+    setBusy(false)
+  }
   const refresh = async (current = generation.current) => {
     if (!token) return
     if (current === generation.current) { setStatusLoading(true); setStatusError(false) }
     try {
-      const value = await gmailRequest<GmailStatus>(token, 'gmail/status')
+      const value = await gmailRequest<GmailStatus>(s.account, 'gmail/status')
       if (current !== generation.current) return
       setStatus(value)
       if (value.restricted) setSelected(null)
-      const rows = mode === 'candidates' && value.connected && !value.restricted ? gmailCandidates(await gmailRequest(token, 'gmail/candidates')) : []
+      const rows = mode === 'candidates' && value.connected && !value.restricted ? gmailCandidates(await gmailRequest(s.account, 'gmail/candidates')) : []
       if (current === generation.current) setItems(rows)
     } catch (err) {
-      if (current === generation.current) setStatusError(true)
+      if (current === generation.current) {
+        if (err instanceof GmailAccountChangedError) hideStaleAccount()
+        else setStatusError(true)
+      }
       throw err
     } finally {
       if (current === generation.current) setStatusLoading(false)
@@ -89,7 +103,7 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
     const current = generation.current
     void navigator.serviceWorker.ready.then(async (registration) => {
       if (!registration?.active) return
-      const config = await gmailRequest<{ configured: boolean; publicKey: string }>(token, 'push/config')
+      const config = await gmailRequest<{ configured: boolean; publicKey: string }>(s.account, 'push/config')
       const subscription = await registration.pushManager.getSubscription()
       if (current === generation.current) { setPushReady(config.configured); setPushSubscribed(!!subscription) }
     }).catch(() => { /* Permission is never requested by mounting settings. */ })
@@ -99,12 +113,17 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
     const current = generation.current
     setBusy(true); setError(''); setNotice('')
     try { await operation() }
-    catch (err) { if (current === generation.current) setError(err instanceof Error ? err.message : '操作に失敗しました') }
+    catch (err) {
+      if (current === generation.current) {
+        if (err instanceof GmailAccountChangedError) hideStaleAccount()
+        else setError(err instanceof Error ? err.message : '操作に失敗しました')
+      }
+    }
     finally { if (current === generation.current) setBusy(false) }
   }
   const settings = async (enabled: boolean, aiEnabled: boolean, discoveryEnabled = status?.discoveryEnabled === true, preserveConsent = status?.discoveryEnabled === true) => {
     if (!token) return
-    await gmailRequest(token, 'gmail/settings', {
+    await gmailRequest(s.account, 'gmail/settings', {
       enabled, aiEnabled, aiConsent: aiEnabled && preserveConsent,
       discoveryEnabled, discoveryConsent: discoveryEnabled && preserveConsent,
     })
@@ -117,13 +136,13 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
     if (await Notification.requestPermission() !== 'granted') throw new Error('通知が許可されませんでした。端末・ブラウザーの設定をご確認ください')
     const registration = await navigator.serviceWorker.getRegistration('/')
     if (!registration?.active) throw new Error('アプリを最新版に更新して、もう一度開いてください')
-    const config = await gmailRequest<{ configured: boolean; publicKey: string }>(token, 'push/config')
+    const config = await gmailRequest<{ configured: boolean; publicKey: string }>(s.account, 'push/config')
     if (!config.configured) throw new Error('サーバー側の通知設定が必要です')
     const key = pushApplicationKey(config.publicKey)
     const existing = await registration.pushManager.getSubscription()
     const subscription = existing ?? await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
     try {
-      await gmailRequest(token, 'push/subscribe', { subscription: subscription.toJSON(), deviceId: pushDeviceId(localStorage) })
+      await gmailRequest(s.account, 'push/subscribe', { subscription: subscription.toJSON(), deviceId: pushDeviceId(localStorage) })
     } catch (err) {
       if (!existing) await subscription.unsubscribe().catch(() => false)
       throw err
@@ -135,7 +154,7 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
     const registration = await navigator.serviceWorker.getRegistration('/')
     const subscription = await registration?.pushManager.getSubscription()
     if (subscription) {
-      await gmailRequest(token, 'push/unsubscribe', { endpoint: subscription.endpoint, deviceId: pushDeviceId(localStorage) })
+      await gmailRequest(s.account, 'push/unsubscribe', { endpoint: subscription.endpoint, deviceId: pushDeviceId(localStorage) })
       if (!await subscription.unsubscribe()) throw new Error('サーバーへの通知停止は完了しました。端末の通知設定も確認してください')
     }
     setPushSubscribed(false)
@@ -154,7 +173,7 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
       setPushSubscribed(false)
       throw new Error('この端末の通知登録を確認できません。通知を登録・再登録してください')
     }
-    await sendPushTest(token, subscription.endpoint, pushDeviceId(localStorage))
+    await sendPushTest(s.account, subscription.endpoint, pushDeviceId(localStorage))
     if (current === generation.current) setNotice('通知サービスにテスト通知を送信しました。端末に表示されるか確認してください。')
   }
   const review = (item: GmailCandidate) => {
@@ -184,7 +203,7 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
       if (!token) throw new Error('Gmailにログインしてください')
       const expectedSource = await financialMessageSource(candidateBeforeReview)
       if (current !== generation.current) return
-      const response = await reviewGmailCandidate(token, selected.id, purchasedAtMillis, expectedSource, corrections)
+      const response = await reviewGmailCandidate(s.account, selected.id, purchasedAtMillis, expectedSource, corrections)
       if (current !== generation.current) return
       const expectedReviewedSource = await financialMessageSource({ ...candidateBeforeReview, ...details })
       if (current !== generation.current) return
@@ -211,6 +230,7 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
     document.getElementById('gmail-candidates')?.scrollIntoView({ block: 'start' })
     focusRequest.complete()
   }, [focusRequest, mode, showCandidates])
+  if (accountChanged) return <Alert severity="warning" action={<Button onClick={() => location.reload()}>開き直す</Button>}>アカウントが切り替わりました。Gmail連携を使うには画面を開き直してください。</Alert>
   if (mode === 'candidates' && !showCandidates) return null
   const candidateKindLabels: Record<GmailCandidate['candidate']['kind'], string> = {
     card_usage: 'カード・決済利用', bank_notice: '銀行入出金', card_bill: 'カード請求',
@@ -243,11 +263,11 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
           {status.lastError && <Alert severity="warning">{status.lastError}</Alert>}
           {status.lastError && !native && <Button variant="outline" disabled={busy} onClick={() => void run(async () => {
             if (!window.confirm('Gmailを接続し直すと、保留中の候補とAI利用への同意がリセットされます。保存済みの家計簿データは残ります。Google画面では、現在接続しているものと同じGmailアカウントを選んでください。続けますか？')) return
-            const result = await gmailRequest<{ url: string }>(token, 'gmail/start', { consent: true })
+            const result = await gmailRequest<{ url: string }>(s.account, 'gmail/start', { consent: true })
             window.location.assign(googleAuthorizationUrl(result.url))
           })}>Googleで接続し直す</Button>}
           <Button variant="outline" disabled={busy} onClick={() => void run(() => settings(!status.enabled, status.aiEnabled, status.discoveryEnabled === true, status.discoveryEnabled === true))}>{status.enabled ? '自動確認を停止する' : '自動確認を再開する'}</Button>
-          <Button variant="outline" disabled={busy || !status.enabled || !status.discoveryEnabled} onClick={() => void run(async () => { const result = await gmailRequest<{ added: number }>(token, 'gmail/check', {}); await refresh(); setNotice(`${result.added}件の候補を追加しました`) })}>今すぐメールを確認</Button>
+          <Button variant="outline" disabled={busy || !status.enabled || !status.discoveryEnabled} onClick={() => void run(async () => { const result = await gmailRequest<{ added: number }>(s.account, 'gmail/check', {}); await refresh(); setNotice(`${result.added}件の候補を追加しました`) })}>今すぐメールを確認</Button>
           <Typography variant="subtitle2">保存後の元メール</Typography>
           <Alert severity={status.trashEnabled ? 'warning' : 'info'}>
             {status.trashEnabled
@@ -265,15 +285,15 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
             <FormControlLabel control={<Checkbox checked={trashPermissionConsent} disabled={busy || native} onChange={(_, checked) => setTrashPermissionConsent(checked)} />} label="追加権限の範囲と、Gmailで通常30日後に完全削除されることを理解して同意する" />
             <Button variant="outline" disabled={busy || native || !status.configured || !trashPermissionConsent} onClick={() => void run(async () => {
               if (!window.confirm('追加権限で再接続すると、現在の未確認候補とAI明細検出への同意がリセットされます。保存済みの家計簿は残ります。Google画面で同じ受信先アカウントを選び、戻った後にAI明細検出と元メールの自動移動をそれぞれ有効にしてください。続けますか？')) return
-              const result = await gmailRequest<{ url: string }>(token, 'gmail/start', { consent: true, trashConsent: true })
+              const result = await gmailRequest<{ url: string }>(s.account, 'gmail/start', { consent: true, trashConsent: true })
               window.location.assign(googleAuthorizationUrl(result.url))
             })}>同意してGmailの追加権限を許可する</Button>
           </> : <>
             <FormControlLabel control={<Checkbox checked={trashEnableConsent} disabled={busy || status.trashEnabled === true} onChange={(_, checked) => setTrashEnableConsent(checked)} />} label="保存後に対象メールをゴミ箱へ移動することに同意する" />
             <Stack direction="row" spacing={1} flexWrap="wrap">
               {status.trashEnabled
-                ? <Button variant="outline" disabled={busy} onClick={() => void run(async () => { await gmailRequest<{ ok: boolean }>(token, 'gmail/trash-settings', { enabled: false, consent: false }); await refresh(); setTrashEnableConsent(false) })}>自動削除を停止する</Button>
-                : <Button variant="outline" disabled={busy || !trashEnableConsent} onClick={() => void run(async () => { await gmailRequest<{ ok: boolean }>(token, 'gmail/trash-settings', { enabled: true, consent: true }); await refresh(); setTrashEnableConsent(false) })}>同意して自動削除を有効にする</Button>}
+                ? <Button variant="outline" disabled={busy} onClick={() => void run(async () => { await gmailRequest<{ ok: boolean }>(s.account, 'gmail/trash-settings', { enabled: false, consent: false }); await refresh(); setTrashEnableConsent(false) })}>自動削除を停止する</Button>
+                : <Button variant="outline" disabled={busy || !trashEnableConsent} onClick={() => void run(async () => { await gmailRequest<{ ok: boolean }>(s.account, 'gmail/trash-settings', { enabled: true, consent: true }); await refresh(); setTrashEnableConsent(false) })}>同意して自動削除を有効にする</Button>}
             </Stack>
           </>}
           <Typography variant="subtitle2">AIで明細メールを検出</Typography>
@@ -287,7 +307,7 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
             <FormControlLabel control={<Checkbox checked={discoveryConsent} disabled={busy || status.discoveryAvailable !== true} onChange={(_, checked) => setDiscoveryConsent(checked)} />} label="対象範囲、加工した件名・取引に関する本文のOpenAIへの送信、匿名化の限界、精度、費用と上限を理解して同意する" />
             <Button variant="outline" disabled={busy || !discoveryConsent || status.discoveryAvailable !== true} onClick={() => void run(async () => {
               if (!token) return
-              await gmailRequest(token, 'gmail/settings', { enabled: status.enabled, aiEnabled: true, aiConsent: true, discoveryEnabled: true, discoveryConsent: true })
+              await gmailRequest(s.account, 'gmail/settings', { enabled: status.enabled, aiEnabled: true, aiConsent: true, discoveryEnabled: true, discoveryConsent: true })
               await refresh(); setDiscoveryConsent(false)
             })}>同意してAI明細検出を有効にする</Button>
             {status.discoveryAvailable !== true && <Typography variant="caption" color="text.secondary">AI明細検出は現在サーバー設定待ちです。</Typography>}
@@ -298,7 +318,7 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
           <Typography variant="caption" color="text.secondary">Googleの接続トークンをサーバーで暗号化保存します。メール本文は取得・解析時のみ使用し永続保存しません。日時・店名・金額などの候補はサーバーに保存されます。AI明細検出は初期OFFで、明示的に同意するまでメールをAI処理しません。</Typography>
           <Typography variant="caption" color="text.secondary">家計簿へのログイン用Googleアカウントとは別のGmailも選べます。次のGoogle画面で、利用通知を受信しているアカウントを選んでください。</Typography>
           <FormControlLabel control={<Checkbox checked={connectConsent} disabled={busy || native} onChange={(_, checked) => setConnectConsent(checked)} />} label="権限・データの取り扱いを理解し、Gmail連携に同意する" />
-          <Button disabled={busy || native || !status?.configured || !connectConsent} onClick={() => void run(async () => { const result = await gmailRequest<{ url: string }>(token, 'gmail/start', { consent: true }); window.location.assign(googleAuthorizationUrl(result.url)) })}>GoogleでGmailを接続する</Button>
+          <Button disabled={busy || native || !status?.configured || !connectConsent} onClick={() => void run(async () => { const result = await gmailRequest<{ url: string }>(s.account, 'gmail/start', { consent: true }); window.location.assign(googleAuthorizationUrl(result.url)) })}>GoogleでGmailを接続する</Button>
           {status && !status.configured && <Typography variant="caption" color="text.secondary">サーバー側のGmail連携設定が必要です。</Typography>}
         </> : null}
         {status?.connected && <>
@@ -314,7 +334,7 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
           <Button variant="text" disabled={busy} onClick={() => void run(async () => {
             if (!window.confirm('Gmail連携を解除し、保留中の候補を削除しますか？ 保存済みの家計簿は残ります。')) return
             const current = generation.current
-            const result = await gmailRequest<unknown>(token, 'gmail/disconnect', {})
+            const result = await gmailRequest<unknown>(s.account, 'gmail/disconnect', {})
             if (current !== generation.current) return
             const outcome = gmailDisconnectOutcome(result)
             setDisconnectOutcome(outcome)
@@ -345,7 +365,7 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
           <Typography>{item.candidate.merchant || candidateKindLabels[item.candidate.kind]}</Typography>
           <Typography variant="body2">{item.candidate.amountYen === null ? '金額を確認してください' : yen(item.candidate.amountYen)}{item.candidate.purchasedAtMillis ? ` ・ ${new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'short' }).format(item.candidate.purchasedAtMillis)}` : ' ・ 日時不明'}</Typography>
           <Button variant="outline" disabled={busy} onClick={() => review(item)}>内容を確認する</Button>
-          <Button variant="text" disabled={busy} onClick={() => { if (token) void run(async () => { await gmailCandidateAction(token, item.id, 'dismiss'); await refresh() }) }}>この候補を除外する</Button>
+          <Button variant="text" disabled={busy} onClick={() => { if (token) void run(async () => { await gmailCandidateAction(s.account, item.id, 'dismiss'); await refresh() }) }}>この候補を除外する</Button>
         </Stack></CardContent></Card>)}
         {notice && <Alert severity="success">{notice}</Alert>}
         {error && !selected && <Alert severity="error">{error}</Alert>}

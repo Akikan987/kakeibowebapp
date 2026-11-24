@@ -37,9 +37,9 @@ test('Gmail import acknowledgement passes the saved expense ID, never for dismis
     return new Response('{"ok":true}', { status: 200 })
   }
   try {
-    await gmailCandidateAction('cookie', 'candidate-one', 'imported', 'saved-expense-one')
-    await gmailCandidateAction('cookie', 'candidate-one', 'dismiss', 'must-not-be-used')
-    await gmailCandidateAction('cookie', 'legacy-candidate', 'imported')
+    await gmailCandidateAction({ uid: 'test-owner', token: 'cookie' }, 'candidate-one', 'imported', 'saved-expense-one')
+    await gmailCandidateAction({ uid: 'test-owner', token: 'cookie' }, 'candidate-one', 'dismiss', 'must-not-be-used')
+    await gmailCandidateAction({ uid: 'test-owner', token: 'cookie' }, 'legacy-candidate', 'imported')
     assert.deepEqual(bodies, [{ action: 'imported', expenseId: 'saved-expense-one' }, { action: 'dismiss' }, { action: 'imported' }])
   } finally { globalThis.fetch = previous }
 })
@@ -52,5 +52,5 @@ test('Saved expense ID is returned after local write and relayed through AddScre
   assert.match(add, /const expenseId = await s\.saveExpense\(draft\)/u)
   assert.match(add, /if \(expenseId\) \{[\s\S]*?onDone\(draft.source, expenseId\)/u)
   const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8')
-  assert.match(app, /gmailCandidateAction\(s.account.token, gmailImport.id, 'imported', expenseId\)/u)
+  assert.match(app, /gmailCandidateAction\(s.account, gmailImport.id, 'imported', expenseId\)/u)
 })

@@ -20,6 +20,7 @@ import { expandedExpenseCategories, starterCategories } from './domain/categorie
  * Androidアプリの Room と同じ役割で、オフラインでも使えるようにする。
  */
 export class KakeiboDB extends Dexie {
+  ledgerImports!: Table<{ source: string }, string>
   cashAccounts!: Table<CashAccount, string>
   accountTransfers!: Table<AccountTransfer, string>
   expenseRefunds!: Table<ExpenseRefund, string>
@@ -34,7 +35,7 @@ export class KakeiboDB extends Dexie {
   budgets!: Table<Budget, string>
   cardStatements!: Table<CardStatement, string>
 
-  constructor(name = 'kakeibo') {
+  constructor(name = 'kakeibo', currentPage?: () => boolean) {
     super(name)
     this.version(1).stores({
       expenses: 'id, purchasedAtMillis, type, deleted, updatedAt',
@@ -74,10 +75,35 @@ export class KakeiboDB extends Dexie {
       accountTransfers: 'id, fromAccountId, toAccountId, deleted, updatedAt',
       expenseRefunds: 'id, expenseId, deleted, updatedAt',
     })
+    this.version(5).stores({ ledgerImports: 'source' })
+    if (currentPage) {
+      // The seal and each write use one IndexedDB transaction, including other open tabs.
+      this.use({ stack: 'dbcore', create: down => ({
+        ...down,
+        transaction(stores, mode, options) {
+          return down.transaction(mode === 'readwrite' ? [...new Set([...stores, 'ledgerImports'])] : stores, mode, options)
+        },
+        table(name) {
+          const table = down.table(name)
+          if (name === 'ledgerImports') return table
+          return { ...table, async mutate(request) {
+            if (!currentPage() || await down.table('ledgerImports').get({ trans: request.trans, key: 'sealed-guest' })) {
+              throw new Error('家計簿が切り替わりました。画面を開き直してください')
+            }
+            return table.mutate(request)
+          } }
+        },
+      }) })
+    }
   }
 }
 
-export const db = new KakeiboDB()
+// Bound once before mounting React. A page can never redirect an in-flight write to a different user.
+export let db: KakeiboDB
+export function bindPageDatabase(name: string, currentPage: () => boolean) {
+  if (db) throw new Error('この画面の家計簿は既に開いています')
+  db = new KakeiboDB(name, currentPage)
+}
 
 export const DEFAULT_CASH_METHOD_ID = 'e7147cce-f204-4d15-8880-000000000001'
 export const DEFAULT_OTHER_METHOD_ID = 'e7147cce-f204-4d15-8880-000000000002'

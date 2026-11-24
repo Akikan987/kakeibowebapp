@@ -1,4 +1,5 @@
 import { apiFetch } from './native/http.ts'
+import type { AccountDeletionResult } from './accountDeletionNotice.ts'
 import { normalizePaymentNetworks } from './paymentNetworks.ts'
 import { readReceiptItems } from './receiptItems.ts'
 import type { CreationOptionsJSON, RequestOptionsJSON } from './passkeys.ts'
@@ -36,11 +37,12 @@ export class ApiError extends Error {
 
 async function request<T>(
   path: string,
-  options: { method?: string; body?: unknown; token?: string } = {},
+  options: { method?: string; body?: unknown; token?: string; expectedUid?: string } = {},
 ): Promise<T> {
   const headers: Record<string, string> = {}
   if (options.body !== undefined) headers['Content-Type'] = 'application/json'
   headers['X-Kakeibo-Session'] = 'cookie'
+  if (options.expectedUid) headers['X-Kakeibo-Expected-Uid'] = options.expectedUid
   headers['X-Kakeibo-Registration'] = 'email-v1'
   if (options.token && options.token !== 'cookie') headers['Authorization'] = `Bearer ${options.token}`
 
@@ -117,8 +119,8 @@ export const apiSocialComplete = async (token?: string, supportsMfa = false) => 
   >('/auth/social/complete', { method: 'POST', token, body: supportsMfa ? { supports_mfa: true } : {} })
   return response.status === 'authenticated' ? { status: 'authenticated' as const, account: toAccount(response.account) } : response
 }
-export const apiSocialRegister = async (phone: string, email: string, nickname: string, password: string) =>
-  request<RegistrationChallenge>('/auth/social/register', { method: 'POST', body: { phone, email, nickname, password } })
+export const apiSocialRegister = async (email: string, nickname: string, password: string) =>
+  request<RegistrationChallenge>('/auth/social/register', { method: 'POST', body: { email, nickname, password } })
 
 export interface RegistrationChallenge {
   status: 'verification_required'
@@ -126,14 +128,13 @@ export interface RegistrationChallenge {
 }
 
 export const apiRegister = async (
-  phone: string,
   email: string,
   nickname: string,
   password: string,
 ): Promise<RegistrationChallenge> =>
   request<RegistrationChallenge>('/auth/register', {
     method: 'POST',
-    body: { phone, email, nickname, password },
+    body: { email, nickname, password },
   })
 
 export const apiConfirmRegistration = async (verificationId: string, code: string): Promise<Account> =>
@@ -211,16 +212,16 @@ export const apiResetPassword = (
     body: { email, code, new_password: newPassword },
   })
 
-export const apiLogout = (token: string) =>
-  request<{ ok: boolean }>('/auth/logout', { method: 'POST', token })
+export const apiLogout = (token: string, expectedUid?: string) =>
+  request<{ ok: boolean }>('/auth/logout', { method: 'POST', token, expectedUid })
 
-export const apiLogoutAll = (token: string) =>
-  request<{ ok: boolean }>('/auth/logout-all', { method: 'POST', token })
+export const apiLogoutAll = (token: string, expectedUid?: string) =>
+  request<{ ok: boolean }>('/auth/logout-all', { method: 'POST', token, expectedUid })
 
-export const apiDeleteAccount = (token: string, currentPassword: string) =>
-  request<{ ok: boolean }>('/auth/account', {
+export const apiDeleteAccount = (token: string, currentPassword: string, expectedUid?: string) =>
+  request<AccountDeletionResult>('/auth/account', {
     method: 'DELETE',
-    token,
+    token, expectedUid,
     body: { current_password: currentPassword },
   })
 

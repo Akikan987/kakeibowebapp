@@ -428,7 +428,7 @@ export default function App() {
                   void nativeNotificationCommand('ack', { ids: [nativeImport.id] }).catch(() => setNativeAckError(true))
                 }
                 if (gmailImport && gmailImport.source === source && gmailImport.owner === s.account?.uid && s.account?.token) {
-                  void gmailCandidateAction(s.account.token, gmailImport.id, 'imported', expenseId).catch(() => setGmailAckError(true))
+                  void gmailCandidateAction(s.account, gmailImport.id, 'imported', expenseId).catch(() => setGmailAckError(true))
                 }
                 closeEntry()
               }}

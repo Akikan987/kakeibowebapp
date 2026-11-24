@@ -7,6 +7,7 @@ import { AppThemeProvider } from './theme'
 import './index.css'
 import { isHybridNative } from './native/runtime'
 import { BrowserNativeApproval, NativeIntegration } from './components/NativeIntegration'
+import { ACCOUNT_KEY, openPageLedger, pageIsCurrent, restartLedgerPage } from './ledgerSession'
 
 const root = createRoot(document.getElementById('root')!)
 // Only in dev: no account store, auth requests, AI calls or service worker in this preview.
@@ -16,7 +17,15 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).get('design-prev
   })
 } else {
   if (!isHybridNative()) setupOffline()
-  root.render(
+  void openPageLedger().then((ready) => {
+    if (!ready) return
+    const verifySession = () => { if (!pageIsCurrent()) restartLedgerPage() }
+    window.addEventListener('storage', event => { if (event.key === ACCOUNT_KEY || event.key === null) verifySession() })
+    window.addEventListener('pageshow', verifySession)
+    window.addEventListener('focus', verifySession)
+    verifySession()
+    if (!pageIsCurrent()) return
+    root.render(
     <StrictMode>
       <AppThemeProvider>
         <StoreProvider>
@@ -26,5 +35,6 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).get('design-prev
         </StoreProvider>
       </AppThemeProvider>
     </StrictMode>,
-  )
+    )
+  }).catch(() => root.render(<main role="alert">端末の家計簿を開けませんでした。<button onClick={() => location.reload()}>再試行</button></main>))
 }

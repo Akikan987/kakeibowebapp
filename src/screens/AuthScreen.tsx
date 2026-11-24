@@ -5,10 +5,13 @@ import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded'
 import VisibilityOffRoundedIcon from '@mui/icons-material/VisibilityOffRounded'
 import { Alert, Avatar, Box, Button, Container, Divider, IconButton, InputAdornment, Link, Paper, Stack, Tab, Tabs, TextField, Typography } from '@mui/material'
 import { SocialLogin, socialError } from '../components/SocialLogin'
-import { apiCompletePasskeyLogin, apiConfirmRegistration, apiPasskeyLoginOptions, apiSocialRegister, type MfaChallenge } from '../api'
+import { ApiError, apiCompletePasskeyLogin, apiConfirmRegistration, apiPasskeyLoginOptions, apiSocialRegister, type MfaChallenge } from '../api'
 import { MfaChallengeForm } from '../components/MfaChallengeForm'
 import { getPasskey, passkeyError, passkeysSupported } from '../passkeys'
 import { useStore } from '../store'
+import { needsGmailRevocationNotice, setGmailRevocationNotice } from '../accountDeletionNotice'
+import { dismissLogoutNotice, getLogoutNotice } from '../logoutStatus'
+import { GMAIL_CONNECTIONS_URL } from '../imports/gmail'
 import { glassSurface } from '../glass'
 import { APP_ORIGIN, isHybridNative } from '../native/runtime'
 
@@ -29,11 +32,12 @@ function PasswordField({ label, value, onChange, confirm = false, error = false,
 
 export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: boolean; onCancel?: () => void }) {
   const s = useStore()
+  const [revocationNotice, setRevocationNotice] = useState(needsGmailRevocationNotice)
+  const [logoutNotice, setLogoutNotice] = useState(getLogoutNotice)
   const [step, setStep] = useState<Step>(socialSignup ? 'register' : 'login')
   const [identifier, setIdentifier] = useState('')
   const [nickname, setNickname] = useState('')
   const [email, setEmail] = useState('')
-  const [phone, setPhone] = useState('')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [code, setCode] = useState('')
@@ -44,6 +48,14 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
   const go = (next: Step) => { s.clearMessage(); setError(''); setPassword(''); setPasswordConfirm(''); setStep(next) }
   const mismatch = passwordConfirm !== '' && password !== passwordConfirm
   const creating = step === 'register' || step === 'resetConfirm'
+  const showAuthError = (err: unknown) => {
+    if (err instanceof ApiError && err.detail === 'phone enrollment discontinued') {
+      go('register')
+      setCode('')
+      setVerificationId('')
+      setError('電話番号を使った新規登録は終了しました。メールアドレスで登録をやり直してください。')
+    } else setError(socialError(err))
+  }
   const legalBase = isHybridNative() ? APP_ORIGIN : ''
   const submit = async () => {
     if (busy || (creating && (!passwordConfirm || password !== passwordConfirm))) return
@@ -59,8 +71,8 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
       }
       if (step === 'register') {
         const challenge = socialSignup
-          ? await apiSocialRegister(phone, email, nickname, password)
-          : await s.register(phone, email, nickname, password)
+          ? await apiSocialRegister(email, nickname, password)
+          : await s.register(email, nickname, password)
         setVerificationId(challenge.verification_id)
         setCode('')
         setStep('verifyRegistration')
@@ -72,7 +84,7 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
       }
       if (step === 'resetRequest' && await s.requestReset(email)) go('resetConfirm')
       if (step === 'resetConfirm' && await s.resetPassword(email, code, password)) go('login')
-    } catch (err) { setError(socialError(err)) } finally { setBusy(false) }
+    } catch (err) { showAuthError(err) } finally { setBusy(false) }
   }
 
   const loginWithPasskey = async () => {
@@ -97,9 +109,25 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
       <Typography variant="h4" component="h1" fontWeight={800}>家計簿</Typography>
       <Typography variant="body2" color="text.secondary">毎日のお金を、ひとつの場所で。</Typography>
     </Stack>
+    {logoutNotice && !socialSignup && <Alert severity="warning" sx={{ mb: 2 }} onClose={() => {
+      dismissLogoutNotice()
+      setLogoutNotice(null)
+    }}>
+      この端末の家計簿は閉じました。{logoutNotice === 'all-devices' ? 'すべての端末のログアウト' : 'サーバーでのログアウト'}は確認できませんでした。
+      ログイン状態をすべて終了するには、通信できる状態で再ログインし、設定の「すべての端末からログアウト」を選んでください。
+    </Alert>}
+    {revocationNotice && !socialSignup && <Alert severity="warning" sx={{ mb: 2 }} onClose={() => {
+      setGmailRevocationNotice(false)
+      setRevocationNotice(false)
+    }}>
+      家計簿アカウントの削除は完了しました。Google側のGmailアクセス権は解除を確認できませんでした。
+      Gmail連携に使ったGoogleアカウントで<Link href={GMAIL_CONNECTIONS_URL} target="_blank" rel="noopener noreferrer">接続設定</Link>を開き、家計簿のアクセス権を削除してください。
+    </Alert>}
     {!socialSignup && !mfa && <Stack spacing={0.75} sx={{ mb: 2.5, textAlign: 'center' }}>
-      <Button variant="outlined" disabled={busy} onClick={s.enterOffline} sx={{ minHeight: 44 }}>アカウントなしで使う</Button>
-      <Typography variant="caption" color="text.secondary">記録はこの端末に保存します。あとから登録して同期できます。</Typography>
+      {s.guestAvailable ? <>
+        <Button variant="outlined" disabled={busy} onClick={s.enterOffline} sx={{ minHeight: 44 }}>アカウントなしで使う</Button>
+        <Typography variant="caption" color="text.secondary">記録はこの端末に保存します。あとから登録して同期できます。</Typography>
+      </> : <Typography variant="body2" color="text.secondary">端末に保存された家計簿を開くには、元のアカウントでログインしてください。</Typography>}
     </Stack>}
     <Paper elevation={0} sx={(theme) => ({ ...glassSurface(theme.palette.mode === 'dark'), p: { xs: 3, sm: 4 }, borderRadius: '24px' })}>
       {mfa ? <MfaChallengeForm challenge={mfa} onAuthenticated={s.acceptSocialAccount} onCancel={() => setMfa(null)} /> : <Stack spacing={3}>
@@ -124,7 +152,6 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
               <Typography variant="body2" color="text.secondary">確認コードを送信しました。メールアドレスを確認して、6桁のコードを入力してください。</Typography>
               <TextField label="メールアドレス" value={email} fullWidth slotProps={{ htmlInput: { readOnly: true } }} />
             </>}
-            {step === 'register' && <TextField label="電話番号（任意）" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} helperText="入力すると電話番号でもログインできます。" slotProps={{ htmlInput: { maxLength: 32 } }} />}
             {step === 'resetRequest' && <Typography variant="body2" color="text.secondary">登録したメールアドレスへ、再設定用の6桁コードを送ります。</Typography>}
             {(step === 'resetConfirm' || step === 'verifyRegistration') && <TextField label="メールに届いた6桁コード" required autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))} slotProps={{ htmlInput: { inputMode: 'numeric', pattern: '[0-9]{6}', maxLength: 6 } }} />}
             {step !== 'resetRequest' && step !== 'verifyRegistration' && <PasswordField label={step === 'resetConfirm' ? '新しいパスワード' : 'パスワード'} value={password} onChange={setPassword} creating={creating} />}
@@ -140,11 +167,11 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
                 setBusy(true); setError('')
                 try {
                   const challenge = socialSignup
-                    ? await apiSocialRegister(phone, email, nickname, password)
-                    : await s.register(phone, email, nickname, password)
+                    ? await apiSocialRegister(email, nickname, password)
+                    : await s.register(email, nickname, password)
                   setVerificationId(challenge.verification_id)
                   setCode('')
-                } catch (err) { setError(socialError(err)) } finally { setBusy(false) }
+                } catch (err) { showAuthError(err) } finally { setBusy(false) }
               })() }}>確認コードを再送</Button>
             </>}
             {step === 'login' && <Button size="small" disabled={busy} onClick={() => go('resetRequest')}>パスワードを忘れた方</Button>}
