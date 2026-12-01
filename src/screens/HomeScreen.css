@@ -1,0 +1,177 @@
+.ledger-home {
+  display: grid;
+  gap: 0.875rem;
+  padding: 0.625rem clamp(0.75rem, 4vw, 1.5rem) 2rem;
+  min-width: 0;
+  color: var(--kakeibo-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-home__months {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  justify-self: center;
+  width: min(100%, 19.5rem);
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.ledger-home__months ion-button {
+  --color: var(--kakeibo-text);
+  --padding-start: 0;
+  --padding-end: 0;
+  --border-radius: 50%;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+}
+
+.ledger-home__months ion-icon {
+  font-size: 1.25rem;
+}
+
+.ledger-home__card {
+  --background: var(--kakeibo-surface);
+  --color: var(--kakeibo-text);
+  margin: 0;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: 0.75rem;
+  box-shadow: none;
+}
+
+.ledger-home__summary,
+.ledger-home__chart,
+.ledger-home__empty {
+  padding: 0.875rem 1rem;
+}
+
+.ledger-home__summary {
+  container-type: inline-size;
+}
+
+.ledger-home__summary h2,
+.ledger-home__empty h2,
+.ledger-home__heading {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ledger-home__heading {
+  margin: 0 0 0.375rem 0.125rem;
+  font-size: 1.125rem;
+}
+
+.ledger-home__balance {
+  margin: 0.125rem 0 0.625rem;
+  font-size: 2rem;
+  font-size: clamp(1.875rem, 10cqi, 2.75rem);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.ledger-home__balance[data-negative='true'] {
+  color: var(--ion-color-danger, currentColor);
+}
+
+.ledger-home__totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  padding-top: 0.625rem;
+  border-top: 1px solid var(--kakeibo-border);
+}
+
+.ledger-home__totals > div {
+  min-width: 0;
+}
+
+.ledger-home__totals > div:first-child {
+  padding-inline-end: 0.625rem;
+}
+
+.ledger-home__totals > div + div {
+  padding-inline-start: 0.75rem;
+  border-inline-start: 1px solid var(--kakeibo-border);
+}
+
+.ledger-home__totals dt {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.ledger-home__totals dd {
+  margin: 0.125rem 0 0;
+  font-size: 1.125rem;
+  font-size: clamp(1.0625rem, 5.8cqi, 1.5rem);
+  font-weight: 750;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ledger-home__recent {
+  --background: var(--kakeibo-surface);
+  padding: 0;
+}
+
+.ledger-home__recent ion-item {
+  --background: var(--kakeibo-surface);
+  --color: var(--kakeibo-text);
+  --border-color: var(--kakeibo-border);
+  --padding-start: 0.875rem;
+  --inner-padding-end: 0.875rem;
+  --min-height: 3.25rem;
+}
+
+.ledger-home__recent ion-icon {
+  font-size: 1.35rem;
+  margin-inline-end: 0.75rem;
+}
+
+.ledger-home__recent ion-label h3 {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.ledger-home__recent ion-label p {
+  color: var(--kakeibo-muted);
+}
+
+.ledger-home__recent-amount {
+  max-width: 45%;
+  margin-inline-start: 0.5rem;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.ledger-home__empty ion-button {
+  --border-radius: 0.5rem;
+  min-height: 44px;
+  margin: 0.625rem 0 0;
+}
+
+.ledger-home__greeting {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  color: var(--kakeibo-muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.ledger-home__greeting .ledger-home__avatar {
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  color: var(--ion-color-primary);
+  background: var(--kakeibo-surface);
+  font-size: 1.125rem;
+}

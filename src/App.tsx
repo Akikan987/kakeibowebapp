@@ -1,27 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
-import AddRoundedIcon from '@mui/icons-material/AddRounded'
-import ArrowBackRoundedIcon from '@mui/icons-material/ArrowBackRounded'
-import CreditCardRoundedIcon from '@mui/icons-material/CreditCardRounded'
-import GroupsRoundedIcon from '@mui/icons-material/GroupsRounded'
-import InsightsRoundedIcon from '@mui/icons-material/InsightsRounded'
-import ReceiptLongRoundedIcon from '@mui/icons-material/ReceiptLongRounded'
-import SavingsRoundedIcon from '@mui/icons-material/SavingsRounded'
-import SettingsRoundedIcon from '@mui/icons-material/SettingsRounded'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { IonApp, IonButton, IonButtons, IonFab, IonFabButton, IonHeader, IonIcon, IonLabel, IonTabBar, IonTabButton, IonToolbar } from '@ionic/react'
+import { add, arrowBack, barChartOutline, cardOutline, listOutline, peopleOutline, pieChartOutline, settingsOutline } from 'ionicons/icons'
 import {
-  AppBar,
   Alert,
-  BottomNavigation,
-  BottomNavigationAction,
   Box,
-  Container,
-  Fab,
-  IconButton,
-  Paper,
   Snackbar,
   Skeleton,
-  Toolbar,
-  Tooltip,
-  Typography,
   Button as MuiButton,
 } from '@mui/material'
 import { Toast } from './components/ui'
@@ -30,7 +14,7 @@ import { SocialCallbackScreen } from './screens/SocialCallbackScreen'
 import { clearAppShortcutFromUrl, parseAppShortcut } from './shortcuts'
 import { emptyDraft, useStore, type ExpenseDraft } from './store'
 import { TYPE_EXPENSE, TYPE_INCOME, now } from './types'
-import { glassSurface } from './glass'
+import { useAppTheme } from './theme'
 import { BACK_EXIT_WINDOW_MS, createBackNavigation } from './backNavigation'
 import { requestSectionBack } from './sectionNavigation'
 import { nativeNotificationCommand } from './native/notifications'
@@ -59,15 +43,18 @@ const readLastTab = (): MainTab => {
 }
 
 const TABS = [
-  { key: 'home', label: '収支', icon: <InsightsRoundedIcon /> },
-  { key: 'planning', label: '予算', icon: <SavingsRoundedIcon /> },
-  { key: 'list', label: '履歴', icon: <ReceiptLongRoundedIcon /> },
-  { key: 'payments', label: '決済', icon: <CreditCardRoundedIcon /> },
-  { key: 'split', label: '割り勘', icon: <GroupsRoundedIcon /> },
-] satisfies { key: MainTab; label: string; icon: React.ReactNode }[]
+  { key: 'home', label: '収支', icon: barChartOutline },
+  { key: 'planning', label: '予算', icon: pieChartOutline },
+  { key: 'list', label: '履歴', icon: listOutline },
+  { key: 'payments', label: '決済', icon: cardOutline },
+  { key: 'split', label: '割り勘', icon: peopleOutline },
+] satisfies { key: MainTab; label: string; icon: string }[]
+
+const tabLabel = (tab: MainTab) => TABS.find(({ key }) => key === tab)?.label
 
 export default function App() {
   const s = useStore()
+  const { resolvedMode } = useAppTheme()
   const [socialCallback, setSocialCallback] = useState(() => new URLSearchParams(window.location.search).get('social'))
   const lastTab = readLastTab()
   const shortcut = parseAppShortcut(window.location.search)
@@ -85,6 +72,7 @@ export default function App() {
   const [settingsPageRequest, setSettingsPageRequest] = useState<{ section: SettingsDestination; revision: number }>({ section: 'index', revision: 0 })
   const [addReturnTab, setAddReturnTab] = useState<MainTab>(lastTab)
   const [editDraft, setEditDraft] = useState<ExpenseDraft | null>(shortcutDraft)
+  const [entryTitle, setEntryTitle] = useState('')
   const [addDraftRevision, setAddDraftRevision] = useState(0)
   const [gmailFocusRequest, setGmailFocusRequest] = useState(0)
   useEffect(() => { if (tab !== 'add') setGmailFocusRequest(0) }, [tab])
@@ -105,12 +93,27 @@ export default function App() {
   currentTab.current = tab
   const settingsReturnTabRef = useRef(settingsReturnTab)
   settingsReturnTabRef.current = settingsReturnTab
+  const addReturnTabRef = useRef(addReturnTab)
+  addReturnTabRef.current = addReturnTab
+  const closeEntry = useCallback(() => {
+    setNativeImport(null)
+    setGmailImport(null)
+    setEditDraft(null)
+    setEntryTitle('')
+    setTab(addReturnTabRef.current)
+  }, [])
   const goBackWithinScreen = useCallback(() => {
     if (requestSectionBack(window)) return true
+    if (currentTab.current === 'add') {
+      closeEntry()
+      return true
+    }
     if (currentTab.current !== 'settings') return false
     setTab(settingsReturnTabRef.current)
     return true
-  }, [])
+  }, [closeEntry])
+  const content = useRef<HTMLElement>(null)
+  useLayoutEffect(() => { if (content.current) content.current.scrollTop = 0 }, [tab])
   const backNavigation = useRef<ReturnType<typeof createBackNavigation> | null>(null)
   const previousOwner = useRef(s.account?.uid)
   useEffect(() => {
@@ -128,25 +131,16 @@ export default function App() {
     setTab('settings')
   }
 
-  const closeEntry = () => {
-    setNativeImport(null)
-    setGmailImport(null)
-    setEditDraft(null)
-    setTab(addReturnTab)
-  }
-
-  const openEntry = (returnTab: MainTab, firstExpense = false) => {
+  const openEntry = (returnTab: MainTab, useSelectedMonth = false) => {
     setNativeImport(null)
     setGmailImport(null)
     setAddReturnTab(returnTab)
-    if (firstExpense) {
-      const today = new Date()
-      const { year, month } = s.month
-      const date = today.getFullYear() === year && today.getMonth() === month - 1
-        ? today
-        : new Date(year, month - 1, 1, 12)
-      setEditDraft({ ...emptyDraft(), type: TYPE_EXPENSE, purchasedAtMillis: date.getTime() })
-    } else setEditDraft(null)
+    const today = new Date()
+    const { year, month } = s.month
+    const date = useSelectedMonth && (today.getFullYear() !== year || today.getMonth() !== month - 1)
+      ? new Date(year, month - 1, 1, 12)
+      : today
+    setEditDraft({ ...emptyDraft(), type: TYPE_EXPENSE, purchasedAtMillis: date.getTime() })
     setTab('add')
   }
 
@@ -316,189 +310,140 @@ export default function App() {
     )
   }
 
-  const backParent = sectionParentLabel ?? (tab === 'settings'
-    ? TABS.find(({ key }) => key === settingsReturnTab)?.label ?? '入力画面'
-    : null)
-  const showAddButton = MAIN_TABS.includes(tab as MainTab)
+  const backParent = tab === 'add'
+    ? tabLabel(addReturnTab)
+    : sectionParentLabel ?? (tab === 'settings'
+      ? settingsReturnTab === 'add' ? '入力画面' : tabLabel(settingsReturnTab)
+      : null)
+  const screenTitle = tab === 'add'
+    ? entryTitle || (editDraft?.editingId ? '編集' : editDraft?.type === TYPE_EXPENSE ? '支出を入力' : editDraft?.type === TYPE_INCOME ? '収入を入力' : '記録する')
+    : tab === 'settings' ? '設定' : tabLabel(tab)
+  const activeMainTab = tab === 'add' || tab === 'settings' ? null : tab
+  const Title = tab === 'home' || tab === 'add' ? 'h1' : 'span'
 
   return (
-    <Box sx={{
-      '--kakeibo-nav-clearance': 'calc(4.5rem + 8px)',
-      minHeight: '100dvh',
-      pb: `calc(${showAddButton ? '9.5rem' : '6.625rem'} + env(safe-area-inset-bottom))`,
-    }}>
-      <AppBar
-        position="sticky"
-        color="transparent"
-        elevation={0}
-        sx={(theme) => ({
-          ...glassSurface(theme.palette.mode === 'dark', 20),
-          pt: 'env(safe-area-inset-top)',
-          borderWidth: '0 0 1px',
-          boxShadow: 'none',
-        })}
-      >
-        <Toolbar sx={{ minHeight: '56px !important', maxWidth: 720, width: '100%', mx: 'auto' }}>
-          {backParent && <Tooltip title={`${backParent}に戻る`}>
-            <IconButton
-              aria-label={`${backParent}に戻る`}
-              color="inherit"
-              onClick={goBackWithinScreen}
-              sx={{ mr: 1, width: 44, height: 44 }}
-            ><ArrowBackRoundedIcon /></IconButton>
-          </Tooltip>}
-          <Typography variant="h6" color="text.primary" sx={{ flex: 1 }}>
-            家計簿
-          </Typography>
-          {s.loggedIn ? <Typography
-            variant="caption"
-            color={s.loggedIn && s.syncError ? 'error.main' : 'text.secondary'}
-            aria-live="polite"
-          >
-            {s.syncing
-              ? '同期中…'
-              : s.syncError && s.hasPendingChanges
-                ? '未同期（接続待ち）'
-                : s.hasPendingChanges
-                  ? '未同期'
-                  : ''}
-          </Typography> : <MuiButton size="small" color="inherit" onClick={() => openSettings('data')} sx={{ minHeight: 44, color: 'text.secondary' }}>
-            この端末に保存
-          </MuiButton>}
-          {tab !== 'settings' && <Tooltip title="設定">
-            <IconButton
-              aria-label="設定を開く"
-              color="inherit"
-              onClick={() => openSettings()}
-              sx={{ ml: 1, bgcolor: 'action.hover', border: '1px solid', borderColor: 'divider' }}
-            >
-              <SettingsRoundedIcon />
-            </IconButton>
-          </Tooltip>}
-        </Toolbar>
-      </AppBar>
+    <IonApp className="kakeibo-app" data-theme={resolvedMode} data-screen={tab}>
+      <IonHeader className="kakeibo-header">
+        <IonToolbar>
+          <div className="kakeibo-toolbar">
+            {backParent && <IonButtons>
+              <IonButton aria-label={`${backParent}に戻る`} onClick={goBackWithinScreen}>
+                <IonIcon slot="icon-only" icon={arrowBack} aria-hidden="true" />
+              </IonButton>
+            </IonButtons>}
+            <Title className="kakeibo-toolbar-title">{screenTitle}</Title>
+            <div className="kakeibo-toolbar-actions">
+              {s.loggedIn ? <span className="kakeibo-sync" role="status">
+                {s.syncing
+                  ? '同期中…'
+                  : s.syncError && s.hasPendingChanges
+                    ? '未同期（接続待ち）'
+                    : s.hasPendingChanges
+                      ? '未同期'
+                      : ''}
+              </span> : tab !== 'add' && <IonButton fill="clear" onClick={() => openSettings('data')} className="kakeibo-storage-button">
+                この端末に保存
+              </IonButton>}
+              {activeMainTab && <IonButtons>
+                <IonButton aria-label="設定を開く" onClick={() => openSettings()}>
+                  <IonIcon slot="icon-only" icon={settingsOutline} aria-hidden="true" />
+                </IonButton>
+              </IonButtons>}
+            </div>
+          </div>
+        </IonToolbar>
+      </IonHeader>
 
-      <Container component="main" maxWidth="sm" disableGutters>
-        {gmailCompletionBanner}
-        <Suspense fallback={
-          <Box role="status" aria-label="画面を読み込み中" sx={{ px: { xs: 2.5, sm: 4 }, pt: 3 }}>
-            <Typography component="h1" variant="h4" sx={{ mb: 2 }}>{TABS.find(({ key }) => key === tab)?.label ?? (tab === 'settings' ? '設定' : '記録する')}</Typography>
-            <Skeleton animation={false} variant="rounded" height={54} sx={{ mb: 2, borderRadius: '24px' }} />
-            <Skeleton animation={false} variant="rounded" height={144} sx={{ borderRadius: '24px' }} />
-          </Box>
-        }>
-          {tab === 'home' && <HomeScreen onAddExpense={() => openEntry('home', true)} />}
-          {tab === 'planning' && <PlanningScreen />}
-          {tab === 'list' && (
-            <ListScreen
-              onAddExpense={() => openEntry('list', true)}
-              onEdit={(draft) => {
-                setNativeImport(null)
-                setGmailImport(null)
-                setEditDraft(draft)
-                setAddReturnTab('list')
-                setTab('add')
-              }}
-              onDuplicate={(draft) => {
-                setNativeImport(null)
-                setGmailImport(null)
-                setEditDraft(draft)
-                setAddReturnTab('list')
-                setTab('add')
-              }}
-            />
-          )}
-          {tab === 'add' && (
-            <AddScreen
-              key={`${s.account?.uid ?? 'offline'}:${editDraft?.editingId ?? 'new'}:${addDraftRevision}`}
-              initial={editDraft}
-              onDiscard={closeEntry}
-              importKey={gmailImport ? `gmail:${gmailImport.id}` : nativeImport ? `native:${nativeImport.id}` : undefined}
-              gmailFocusRequest={gmailFocusRequest ? { id: gmailFocusRequest, complete: () => setGmailFocusRequest(0) } : undefined}
-              onGmailImport={(draft, gmailCandidateId) => {
-                setGmailFocusRequest(0)
-                setEditDraft(draft)
-                setNativeImport(null)
-                setGmailImport(s.account?.uid ? { id: gmailCandidateId, source: draft.source, owner: s.account.uid } : null)
-                setAddDraftRevision((revision) => revision + 1)
-              }}
-              onDone={(source, expenseId) => {
-                if (nativeImport && nativeImport.source === source && nativeImport.owner === (s.account?.uid ?? 'offline')) {
-                  // Remove a pending notification only after an expense was actually saved.
-                  void nativeNotificationCommand('ack', { ids: [nativeImport.id] }).catch(() => setNativeAckError(true))
-                }
-                if (gmailImport && gmailImport.source === source && gmailImport.owner === s.account?.uid && s.account?.token) {
-                  void gmailCandidateAction(s.account, gmailImport.id, 'imported', expenseId).catch(() => setGmailAckError(true))
-                }
-                closeEntry()
-              }}
-            />
-          )}
-          {tab === 'payments' && <PaymentsScreen onParentChange={setSectionParentLabel} />}
-          {tab === 'split' && <SplitScreen onParentChange={setSectionParentLabel} />}
-          {tab === 'settings' && <SettingsScreen requestedSection={settingsPageRequest.section} requestRevision={settingsPageRequest.revision} onParentChange={setSectionParentLabel} onImport={(draft, eventId, gmailCandidateId) => {
-            setEditDraft(draft)
-            setNativeImport(eventId ? { id: eventId, source: draft.source, owner: s.account?.uid ?? 'offline' } : null)
-            setGmailImport(gmailCandidateId && s.account?.uid ? { id: gmailCandidateId, source: draft.source, owner: s.account.uid } : null)
-            setAddDraftRevision((revision) => revision + 1)
-            setAddReturnTab(settingsReturnTab === 'add' ? lastTab : settingsReturnTab)
-            setTab('add')
-          }} onOpenGmailCandidates={openGmailCandidates} />}
-        </Suspense>
-      </Container>
-
-      <Paper
-        component="nav"
-        square
-        elevation={0}
-        sx={{
-          position: 'fixed',
-          right: 0,
-          bottom: 0,
-          left: 0,
-          zIndex: (theme) => theme.zIndex.appBar,
-          pb: 'calc(8px + env(safe-area-inset-bottom))',
-          bgcolor: 'transparent',
-          backgroundImage: 'none',
-        }}
-      >
-        <Box sx={(theme) => ({
-          ...glassSurface(theme.palette.mode === 'dark', 24),
-          position: 'relative',
-          maxWidth: 600,
-          width: 'calc(100% - 24px)',
-          mx: 'auto',
-          px: 0.5,
-          borderRadius: '32px',
-        })}>
-          <BottomNavigation
-            showLabels
-            value={tab === 'add' || tab === 'settings' ? false : tab}
-            onChange={(_, value: MainTab) => setTab(value)}
-            sx={{ minHeight: '4.5rem', height: 'auto', bgcolor: 'transparent' }}
-          >
-            {TABS.map((item) => (
-              <BottomNavigationAction
-                key={item.key}
-                value={item.key}
-                label={item.label}
-                aria-current={tab === item.key ? 'page' : undefined}
-                icon={item.icon}
-                sx={{ minWidth: 0, px: 0.5 }}
+      <main className="kakeibo-content" ref={content}>
+        <div className="kakeibo-content-inner">
+          {gmailCompletionBanner}
+          <Suspense fallback={
+            <Box role="status" aria-label="画面を読み込み中" sx={{ px: { xs: 2.5, sm: 4 }, pt: 3 }}>
+              <Skeleton animation={false} variant="rounded" height={54} sx={{ mb: 2, borderRadius: '24px' }} />
+              <Skeleton animation={false} variant="rounded" height={144} sx={{ borderRadius: '24px' }} />
+            </Box>
+          }>
+            {tab === 'home' && <HomeScreen onAddExpense={() => openEntry('home', true)} />}
+            {tab === 'planning' && <PlanningScreen />}
+            {tab === 'list' && (
+              <ListScreen
+                onAddExpense={() => openEntry('list', true)}
+                onEdit={(draft) => {
+                  setNativeImport(null)
+                  setGmailImport(null)
+                  setEditDraft(draft)
+                  setAddReturnTab('list')
+                  setTab('add')
+                }}
+                onDuplicate={(draft) => {
+                  setNativeImport(null)
+                  setGmailImport(null)
+                  setEditDraft(draft)
+                  setAddReturnTab('list')
+                  setTab('add')
+                }}
               />
-            ))}
-          </BottomNavigation>
-          {showAddButton && <Fab
-            color="primary"
-            size="medium"
-            aria-label="収入・支出を追加"
-            onClick={() => openEntry(tab as MainTab)}
-            sx={{ position: 'absolute', right: 4, top: -68 }}
-          >
-            <AddRoundedIcon />
-          </Fab>}
-        </Box>
-      </Paper>
+            )}
+            {tab === 'add' && (
+              <AddScreen
+                key={`${s.account?.uid ?? 'offline'}:${editDraft?.editingId ?? 'new'}:${addDraftRevision}`}
+                initial={editDraft}
+                onDiscard={closeEntry}
+                onTitleChange={setEntryTitle}
+                importKey={gmailImport ? `gmail:${gmailImport.id}` : nativeImport ? `native:${nativeImport.id}` : undefined}
+                gmailFocusRequest={gmailFocusRequest ? { id: gmailFocusRequest, complete: () => setGmailFocusRequest(0) } : undefined}
+                onGmailImport={(draft, gmailCandidateId) => {
+                  setGmailFocusRequest(0)
+                  setEditDraft(draft)
+                  setNativeImport(null)
+                  setGmailImport(s.account?.uid ? { id: gmailCandidateId, source: draft.source, owner: s.account.uid } : null)
+                  setAddDraftRevision((revision) => revision + 1)
+                }}
+                onDone={(source, expenseId) => {
+                  if (nativeImport && nativeImport.source === source && nativeImport.owner === (s.account?.uid ?? 'offline')) {
+                    // Remove a pending notification only after an expense was actually saved.
+                    void nativeNotificationCommand('ack', { ids: [nativeImport.id] }).catch(() => setNativeAckError(true))
+                  }
+                  if (gmailImport && gmailImport.source === source && gmailImport.owner === s.account?.uid && s.account?.token) {
+                    void gmailCandidateAction(s.account, gmailImport.id, 'imported', expenseId).catch(() => setGmailAckError(true))
+                  }
+                  closeEntry()
+                }}
+              />
+            )}
+            {tab === 'payments' && <PaymentsScreen onParentChange={setSectionParentLabel} />}
+            {tab === 'split' && <SplitScreen onParentChange={setSectionParentLabel} />}
+            {tab === 'settings' && <SettingsScreen requestedSection={settingsPageRequest.section} requestRevision={settingsPageRequest.revision} onParentChange={setSectionParentLabel} onImport={(draft, eventId, gmailCandidateId) => {
+              setEditDraft(draft)
+              setNativeImport(eventId ? { id: eventId, source: draft.source, owner: s.account?.uid ?? 'offline' } : null)
+              setGmailImport(gmailCandidateId && s.account?.uid ? { id: gmailCandidateId, source: draft.source, owner: s.account.uid } : null)
+              setAddDraftRevision((revision) => revision + 1)
+              setAddReturnTab(settingsReturnTab === 'add' ? lastTab : settingsReturnTab)
+              setTab('add')
+            }} onOpenGmailCandidates={openGmailCandidates} />}
+          </Suspense>
+        </div>
+      </main>
+
+      {tab !== 'add' && (
+        <nav className="kakeibo-navigation" aria-label="家計簿のメニュー">
+          <div className="kakeibo-navigation-inner">
+            <IonTabBar aria-label="画面を切り替える">
+              {TABS.map(({ key, label, icon }) => (
+                <IonTabButton key={key} tab={key} selected={tab === key} onClick={() => setTab(key)}>
+                  <IonIcon icon={icon} aria-hidden="true" />
+                  <IonLabel>{label}</IonLabel>
+                </IonTabButton>
+              ))}
+            </IonTabBar>
+            {activeMainTab && <IonFab className="kakeibo-add">
+              <IonFabButton aria-label="収入・支出を追加" onClick={() => openEntry(activeMainTab)}>
+                <IonIcon icon={add} aria-hidden="true" />
+              </IonFabButton>
+            </IonFab>}
+          </div>
+        </nav>
+      )}
 
       {s.message && (
         <Toast text={s.message.text} kind={s.message.kind} action={s.message.action} onDone={s.clearMessage} />
@@ -541,6 +486,6 @@ export default function App() {
         anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
         sx={{ bottom: 'calc(6.5rem + env(safe-area-inset-bottom))', zIndex: (theme) => theme.zIndex.snackbar + 1 }}
       />
-    </Box>
+    </IonApp>
   )
 }

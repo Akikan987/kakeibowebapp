@@ -43,6 +43,12 @@ export default defineConfig(({ mode }) => ({
             path.includes('/node_modules/@emotion/')
           ) return 'mui-vendor'
           if (path.includes('/node_modules/dexie/')) return 'storage-vendor'
+          // Keep Ionic's optional platform helpers and screen controls lazy.
+          if (
+            path.includes('/node_modules/@ionic/') ||
+            path.includes('/node_modules/@stencil/') ||
+            path.includes('/node_modules/ionicons/')
+          ) return undefined
           return 'vendor'
         },
       },

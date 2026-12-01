@@ -1,5 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { setupIonicReact } from '@ionic/react'
+import '@ionic/react/css/core.css'
 import App from './App'
 import { StoreProvider } from './store'
 import { setupOffline } from './offline'
@@ -8,6 +10,8 @@ import './index.css'
 import { isHybridNative } from './native/runtime'
 import { BrowserNativeApproval, NativeIntegration } from './components/NativeIntegration'
 import { ACCOUNT_KEY, openPageLedger, pageIsCurrent, restartLedgerPage } from './ledgerSession'
+
+setupIonicReact({ mode: 'md', hardwareBackButton: false })
 
 const root = createRoot(document.getElementById('root')!)
 // Only in dev: no account store, auth requests, AI calls or service worker in this preview.

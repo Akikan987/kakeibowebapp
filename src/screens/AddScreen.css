@@ -1,0 +1,232 @@
+.entry-screen {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.entry-screen-body {
+  flex: 1;
+  min-width: 0;
+  padding: 16px clamp(14px, 4vw, 24px) 12px;
+  overflow-wrap: anywhere;
+}
+
+.entry-amount {
+  margin-block-end: 14px;
+  --entry-amount-size: clamp(1.9rem, 10vw, 3rem);
+}
+
+.entry-amount-heading {
+  display: flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.entry-amount-label,
+.entry-input-label {
+  font-weight: 600;
+}
+
+.entry-amount-control {
+  position: relative;
+}
+
+.entry-currency {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font-size: var(--entry-amount-size);
+  font-weight: 750;
+  line-height: 1.25;
+  pointer-events: none;
+}
+
+.entry-amount-control .MuiInputLabel-root {
+  clip-path: inset(50%);
+}
+
+.entry-amount-control .MuiOutlinedInput-root {
+  border-radius: 8px;
+}
+
+.entry-amount-control .MuiOutlinedInput-notchedOutline {
+  border-color: transparent;
+}
+
+.entry-amount-control .MuiOutlinedInput-input {
+  padding: 0 4px 0 0.68em;
+  font-size: var(--entry-amount-size);
+  font-weight: 750;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+
+.entry-amount-control .MuiFormHelperText-root {
+  margin-inline: 0;
+}
+
+.entry-receipt {
+  margin-block-end: 16px;
+}
+
+.entry-receipt-toggle {
+  min-height: 44px;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 650;
+  --border-radius: 10px;
+}
+
+.entry-receipt-toggle[aria-expanded="true"] ion-icon[slot="end"] {
+  rotate: 180deg;
+}
+
+.entry-receipt-toggle ion-icon[slot="start"] {
+  margin-inline-end: 6px;
+}
+
+.entry-receipt-panel {
+  margin-block-start: 10px;
+  padding: 12px;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: 12px;
+  background: var(--kakeibo-surface);
+}
+
+.entry-input-list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: 12px;
+  background: var(--kakeibo-surface);
+  --ion-item-background: var(--kakeibo-surface);
+  --ion-item-color: var(--kakeibo-text);
+  --ion-item-border-color: var(--kakeibo-border);
+}
+
+.entry-input-row {
+  margin-inline: 12px;
+  --padding-start: 0;
+  --inner-padding-end: 0;
+  --min-height: 51px;
+  --highlight-height: 0;
+  border-bottom: 1px solid var(--kakeibo-border);
+}
+
+.entry-input-row ion-input {
+  min-height: 51px;
+  font-size: max(1rem, 16px);
+  --padding-end: 0;
+}
+
+.entry-input-row ion-input .label-text {
+  font-weight: 600;
+}
+
+.entry-input-row ion-input input {
+  min-width: 0;
+  outline: none;
+}
+
+.entry-input-row ion-input:focus-within,
+.entry-date-row input:focus-visible,
+.entry-input-row .MuiSelect-select:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--ion-color-primary);
+  outline-offset: -2px;
+}
+
+.entry-input-row .MuiInputBase-root {
+  flex: 1;
+  min-width: 0;
+  margin-inline-start: 8px;
+}
+
+.entry-input-row .MuiSelect-select {
+  min-height: 44px;
+  padding-block: 9px;
+  padding-inline-end: 26px;
+  box-sizing: border-box;
+  text-align: end;
+}
+
+.entry-input-label {
+  flex-shrink: 0;
+  margin-inline-end: 8px;
+}
+
+.entry-select-label {
+  cursor: pointer;
+}
+
+.entry-input-note,
+.entry-account-row {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--kakeibo-border);
+}
+
+.entry-date-row {
+  border-bottom: 0;
+}
+
+.entry-date-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  background: transparent;
+  color: inherit;
+  font-size: max(1rem, 16px);
+  text-align: end;
+}
+
+.entry-date-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: 5px;
+}
+
+.entry-date-actions ion-button,
+.entry-form-actions ion-button,
+.entry-amount-heading ion-button {
+  min-height: 44px;
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+.entry-split-status {
+  margin-inline: auto 11px;
+  padding-inline-start: 8px;
+}
+
+.entry-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-block-start: 8px;
+}
+
+.entry-form-actions ion-button {
+  flex-shrink: 0;
+}
+
+.entry-save-bar {
+  position: sticky;
+  z-index: 2;
+  bottom: var(--entry-keyboard-overlap, 0px);
+  flex-shrink: 0;
+  padding: 8px clamp(14px, 4vw, 24px) max(10px, env(safe-area-inset-bottom, 0px));
+  background: var(--kakeibo-page-bg);
+  box-shadow: none;
+}
+
+.entry-save-bar ion-button {
+  min-height: 50px;
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  --border-radius: 10px;
+  --box-shadow: none;
+}

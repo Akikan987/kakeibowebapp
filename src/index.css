@@ -60,3 +60,183 @@ input[type="number"]::-webkit-inner-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
 }
+
+/* Ionic controls share the ledger theme. Other surfaces keep their own tokens. */
+.kakeibo-app {
+  --kakeibo-page-bg: #edf1f7;
+  --kakeibo-surface: #fff;
+  --kakeibo-text: #1d1d1f;
+  --kakeibo-muted: #555e6d;
+  --kakeibo-border: #d8dfe8;
+  --kakeibo-toolbar-bg: #0057af;
+  --kakeibo-content-width: 600px;
+  --ion-color-primary: #0066cc;
+  --ion-color-primary-rgb: 0, 102, 204;
+  --ion-color-primary-contrast: #fff;
+  --ion-color-primary-contrast-rgb: 255, 255, 255;
+  --ion-color-primary-shade: #005ab4;
+  --ion-color-primary-tint: #1a75d1;
+  --ion-background-color: var(--kakeibo-surface);
+  --ion-text-color: var(--kakeibo-text);
+  --ion-font-family: inherit;
+  --ion-safe-area-top: env(safe-area-inset-top, 0px);
+  --ion-safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --ion-safe-area-left: env(safe-area-inset-left, 0px);
+  --ion-safe-area-right: env(safe-area-inset-right, 0px);
+  height: 100dvh;
+  background: var(--kakeibo-page-bg);
+  color: var(--kakeibo-text);
+}
+
+.kakeibo-app[data-theme="dark"] {
+  --kakeibo-page-bg: #101418;
+  --kakeibo-surface: #1c2026;
+  --kakeibo-text: #f5f5f7;
+  --kakeibo-muted: #abb2bc;
+  --kakeibo-border: #343c46;
+  --kakeibo-toolbar-bg: #152d48;
+  --ion-color-primary: #8abbff;
+  --ion-color-primary-rgb: 138, 187, 255;
+  --ion-color-primary-contrast: #102238;
+  --ion-color-primary-contrast-rgb: 16, 34, 56;
+  --ion-color-primary-shade: #79a5e0;
+  --ion-color-primary-tint: #96c2ff;
+  --ion-color-danger: #ff8585;
+  --ion-color-danger-rgb: 255, 133, 133;
+  --ion-color-danger-contrast: #361414;
+  --ion-color-danger-contrast-rgb: 54, 20, 20;
+  --ion-color-danger-shade: #e07575;
+  --ion-color-danger-tint: #ff9191;
+}
+
+.kakeibo-header {
+  flex-shrink: 0;
+}
+
+.kakeibo-header ion-toolbar {
+  --background: var(--kakeibo-toolbar-bg);
+  --color: #fff;
+  --min-height: 56px;
+  --padding-start: 0;
+  --padding-end: 0;
+}
+
+.kakeibo-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: var(--kakeibo-content-width);
+  min-height: 56px;
+  margin: 0 auto;
+  padding-inline: max(12px, var(--ion-safe-area-left)) max(12px, var(--ion-safe-area-right));
+}
+
+.kakeibo-toolbar-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-inline-start: 4px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.kakeibo-toolbar-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.kakeibo-sync {
+  font-size: .75rem;
+  max-width: 10em;
+}
+
+.kakeibo-toolbar ion-button {
+  --color: #fff;
+  --padding-start: 8px;
+  --padding-end: 8px;
+  min-height: 44px;
+  margin: 0;
+  letter-spacing: 0;
+}
+
+.kakeibo-toolbar ion-buttons ion-button {
+  min-width: 44px;
+}
+
+.kakeibo-storage-button {
+  --background-hover: #fff;
+  --background-hover-opacity: .12;
+  --background-activated: #fff;
+  --background-activated-opacity: .18;
+  font-size: .75rem;
+}
+
+.kakeibo-content {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-padding: 12px 0;
+}
+
+.kakeibo-content-inner {
+  width: 100%;
+  max-width: var(--kakeibo-content-width);
+  margin-inline: auto;
+  padding-inline: var(--ion-safe-area-left) var(--ion-safe-area-right);
+}
+
+.kakeibo-app:has(.kakeibo-add) .kakeibo-content-inner {
+  padding-bottom: 76px;
+}
+
+.kakeibo-app[data-screen="add"] .kakeibo-content-inner {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.kakeibo-navigation {
+  flex-shrink: 0;
+  background: var(--kakeibo-surface);
+  border-top: 1px solid var(--kakeibo-border);
+}
+
+.kakeibo-navigation-inner {
+  position: relative;
+  max-width: var(--kakeibo-content-width);
+  margin: 0 auto;
+}
+
+.kakeibo-navigation ion-tab-bar {
+  --background: var(--kakeibo-surface);
+  --border: 0;
+  --color: var(--kakeibo-muted);
+  --color-selected: var(--ion-color-primary);
+  box-sizing: content-box;
+  min-height: max(56px, 3.5rem);
+}
+
+.kakeibo-navigation ion-tab-button {
+  --color-selected: var(--ion-color-primary);
+  --padding-start: 2px;
+  --padding-end: 2px;
+  font-size: .75rem;
+}
+
+.kakeibo-navigation ion-tab-button.tab-selected {
+  font-weight: 700;
+}
+
+.kakeibo-add {
+  right: max(14px, var(--ion-safe-area-right));
+  bottom: calc(100% + 12px);
+}
+
+.kakeibo-add ion-fab-button {
+  --box-shadow: 0 4px 12px rgba(0, 49, 100, .24);
+}

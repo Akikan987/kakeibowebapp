@@ -123,10 +123,12 @@ export function DailyChart({
   data,
   daysInMonth,
   today,
+  compact = false,
 }: {
   data: Map<number, number>
   daysInMonth: number
   today?: number
+  compact?: boolean
 }) {
   const [selected, setSelected] = useState<number | null>(null)
 
@@ -139,7 +141,15 @@ export function DailyChart({
 
   return (
     <Box>
-      <Box sx={{ display: 'grid', gridTemplateColumns: `repeat(${daysInMonth}, minmax(0, 1fr))`, height: 180 }}>
+      <Box sx={(theme) => ({
+        display: 'grid',
+        gridTemplateColumns: `repeat(${daysInMonth}, minmax(0, 1fr))`,
+        height: compact ? 110 : 180,
+        ...(compact && {
+          backgroundImage: `repeating-linear-gradient(to top, ${theme.palette.divider} 0 1px, transparent 1px 25%)`,
+          borderTop: `1px solid ${theme.palette.divider}`,
+        }),
+      })}>
         {days.map((day) => {
           const value = data.get(day) ?? 0
           const isSelected = selected === day

@@ -34,7 +34,8 @@ export function useSectionNavigation<T extends string>(root: T) {
   useEffect(() => {
     if (previous.current === section) return
     previous.current = section
-    window.scrollTo({ top: 0, behavior: 'instant' })
+    const scrollHost = document.querySelector<HTMLElement>('.kakeibo-content') ?? window
+    scrollHost.scrollTo({ top: 0, behavior: 'instant' })
     const frame = window.requestAnimationFrame(() => {
       const heading = document.querySelector<HTMLElement>('main h1')
       heading?.setAttribute('tabindex', '-1')

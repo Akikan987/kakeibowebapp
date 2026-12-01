@@ -1,9 +1,13 @@
-import PersonRoundedIcon from '@mui/icons-material/PersonRounded'
-import { Avatar, Box, CardContent, Stack, Typography } from '@mui/material'
+import { Avatar } from '@mui/material'
+import { IonButton, IonCard, IonIcon, IonItem, IonLabel, IonList } from '@ionic/react'
+import { chevronBack, chevronForward, personOutline, receiptOutline, walletOutline } from 'ionicons/icons'
 import { CategoryChart, DailyChart } from '../components/Charts'
-import { Button, Card, LargeTitle, MonthSwitcher, Screen, SectionHeader } from '../components/ui'
+import { yen } from '../components/ui'
 import { useStore } from '../store'
-import { MonthlySummary } from '../components/MonthlySummary'
+import { DEFAULT_TITLE, TYPE_INCOME } from '../types'
+import './HomeScreen.css'
+
+const recentDate = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric' })
 
 export function HomeScreen({ onAddExpense }: { onAddExpense: () => void }) {
   const s = useStore()
@@ -13,46 +17,102 @@ export function HomeScreen({ onAddExpense }: { onAddExpense: () => void }) {
   const monthEnd = new Date(month.year, month.month, 1).getTime()
   const today = new Date()
   const todayInMonth = today.getFullYear() === month.year && today.getMonth() === month.month - 1 ? today.getDate() : undefined
-  const hasMonthlyRecords = summary.dailyTotals.size > 0 || s.expenses.some(
-    (expense) => expense.purchasedAtMillis >= monthStart && expense.purchasedAtMillis < monthEnd,
-  )
+  const recentExpenses = s.expenses
+    .filter((expense) => expense.purchasedAtMillis >= monthStart && expense.purchasedAtMillis < monthEnd)
+    .slice(0, 3)
+  const hasMonthlyRecords = summary.dailyTotals.size > 0 || recentExpenses.length > 0
 
   return (
-    <Screen>
-      <LargeTitle>収支</LargeTitle>
-      {s.account && (
-        <Stack direction="row" alignItems="center" spacing={1} sx={{ minWidth: 0 }}>
-          <Avatar
-            src={s.account.avatarDataUrl || undefined}
-            alt=""
-            sx={{ width: 32, height: 32, flexShrink: 0, bgcolor: 'action.selected', color: 'primary.main' }}
-          >
-            <PersonRoundedIcon fontSize="small" />
-          </Avatar>
-          <Typography color="text.secondary" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>こんにちは、{s.account.nickname}さん</Typography>
-        </Stack>
-      )}
+    <div className="ledger-home">
+      <div className="ledger-home__months">
+        <IonButton fill="clear" type="button" aria-label="前の月" onClick={s.prevMonth}>
+          <IonIcon slot="icon-only" icon={chevronBack} aria-hidden="true" />
+        </IonButton>
+        <span aria-live="polite">{month.year}年{month.month}月</span>
+        <IonButton fill="clear" type="button" aria-label="次の月" onClick={s.nextMonth}>
+          <IonIcon slot="icon-only" icon={chevronForward} aria-hidden="true" />
+        </IonButton>
+      </div>
 
-      <MonthSwitcher year={month.year} month={month.month} onPrevious={s.prevMonth} onNext={s.nextMonth} sx={{ mt: 3 }} />
-
-      <SectionHeader>今月のサマリー</SectionHeader>
-      <MonthlySummary balance={summary.balance} incomeTotal={summary.incomeTotal} expenseTotal={summary.expenseTotal} />
+      <section aria-labelledby="home-monthly-balance">
+        <IonCard className="ledger-home__card ledger-home__summary">
+          <h2 id="home-monthly-balance">今月の収支</h2>
+          <p className="ledger-home__balance" data-negative={summary.balance < 0}>{yen(summary.balance)}</p>
+          <dl className="ledger-home__totals">
+            <div>
+              <dt>収入</dt>
+              <dd>{yen(summary.incomeTotal)}</dd>
+            </div>
+            <div>
+              <dt>支出</dt>
+              <dd>{yen(summary.expenseTotal)}</dd>
+            </div>
+          </dl>
+        </IonCard>
+      </section>
 
       {hasMonthlyRecords ? <>
-        <SectionHeader>支出：日付別</SectionHeader>
-        <Card><CardContent><DailyChart key={`${month.year}-${month.month}`} data={summary.dailyTotals} daysInMonth={daysInMonth} today={todayInMonth} /></CardContent></Card>
+        <section aria-labelledby="home-daily-expenses">
+          <h2 id="home-daily-expenses" className="ledger-home__heading">日別の支出</h2>
+          <IonCard className="ledger-home__card ledger-home__chart">
+            <DailyChart
+              key={`${month.year}-${month.month}`}
+              data={summary.dailyTotals}
+              daysInMonth={daysInMonth}
+              today={todayInMonth}
+              compact
+            />
+          </IonCard>
+        </section>
 
-        <SectionHeader>支出：品目別</SectionHeader>
-        <Card><CardContent><CategoryChart data={summary.categoryTotals} /></CardContent></Card>
-      </> : <Card sx={{ mt: 2 }}>
-        <CardContent>
-          <Stack spacing={1.5} alignItems="flex-start">
-            <Typography component="h2" variant="subtitle1" fontWeight={700}>この月はまだ記録がありません</Typography>
-            <Button onClick={onAddExpense} sx={{ width: 'auto', minHeight: 44 }}>最初の支出を記録する</Button>
-          </Stack>
-        </CardContent>
-      </Card>}
-      <Box sx={{ height: 1 }} />
-    </Screen>
+        {recentExpenses.length > 0 && (
+          <section aria-labelledby="home-recent-entries">
+            <h2 id="home-recent-entries" className="ledger-home__heading">最近の明細</h2>
+            <IonCard className="ledger-home__card">
+              <IonList role="list" className="ledger-home__recent">
+                {recentExpenses.map((expense, index) => {
+                  const isIncome = expense.type === TYPE_INCOME
+                  return (
+                    <IonItem key={expense.id} role="listitem" lines={index === recentExpenses.length - 1 ? 'none' : 'full'}>
+                      <IonIcon slot="start" icon={isIncome ? walletOutline : receiptOutline} aria-hidden="true" />
+                      <IonLabel className="ion-text-wrap">
+                        <h3>{expense.title || expense.category || DEFAULT_TITLE}</h3>
+                        <p>{recentDate.format(expense.purchasedAtMillis)}{isIncome && ' · 収入'}</p>
+                      </IonLabel>
+                      <strong slot="end" className="ledger-home__recent-amount">
+                        {yen(isIncome ? expense.amountYen : s.netAmount(expense))}
+                      </strong>
+                    </IonItem>
+                  )
+                })}
+              </IonList>
+            </IonCard>
+          </section>
+        )}
+
+        <section aria-labelledby="home-category-expenses">
+          <h2 id="home-category-expenses" className="ledger-home__heading">品目別の支出</h2>
+          <IonCard className="ledger-home__card ledger-home__chart">
+            <CategoryChart data={summary.categoryTotals} />
+          </IonCard>
+        </section>
+      </> : (
+        <section aria-labelledby="home-empty-month">
+          <IonCard className="ledger-home__card ledger-home__empty">
+            <h2 id="home-empty-month">この月はまだ記録がありません</h2>
+            <IonButton type="button" onClick={onAddExpense}>最初の支出を記録する</IonButton>
+          </IonCard>
+        </section>
+      )}
+
+      {s.account && (
+        <div className="ledger-home__greeting">
+          <Avatar src={s.account.avatarDataUrl || undefined} alt="" className="ledger-home__avatar">
+            <IonIcon icon={personOutline} aria-hidden="true" />
+          </Avatar>
+          <span>こんにちは、{s.account.nickname}さん</span>
+        </div>
+      )}
+    </div>
   )
 }
