@@ -48,6 +48,9 @@
   },
   "overrides": {
     "react-is": "$react-is",
+    "@capacitor/cli@7.6.9": {
+      "tar": "8.0.5"
+    },
     "workbox-build@7.4.1": {
       "glob": "14.0.6"
     }
