@@ -1,30 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { IonButton, IonFooter, IonIcon, IonInput, IonItem, IonList } from '@ionic/react'
-import { cameraOutline, chevronDownOutline } from 'ionicons/icons'
-import AddRoundedIcon from '@mui/icons-material/AddRounded'
-import CalculateRoundedIcon from '@mui/icons-material/CalculateRounded'
-import CameraAltRoundedIcon from '@mui/icons-material/CameraAltRounded'
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
-import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded'
-import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
-  Box,
-  Alert,
-  CardContent,
-  Collapse,
-  FormControl,
-  IconButton,
-  InputLabel,
-  ListSubheader,
-  MenuItem,
-  Select,
-  Stack,
-  Typography,
-  type SelectProps,
-} from '@mui/material'
-import { Button, Card, Field, LargeTitle, Modal, fromLocalInput, toLocalInput, yen } from '../components/ui'
+import { IonAccordion, IonAccordionGroup, IonButton, IonCardContent, IonFooter, IonIcon, IonInput, IonItem, IonLabel, IonList } from '@ionic/react'
+import { addOutline, calculatorOutline, cameraOutline, chevronDownOutline, closeOutline } from 'ionicons/icons'
+import { Box, Stack, Typography } from '@mui/material'
+import { Button, Card, Field, LargeTitle, Modal, Notice, fromLocalInput, toLocalInput, yen } from '../components/ui'
 import { apiReceiptConfig, type OcrResult } from '../api'
 import { matchReceiptPayment, receiptDateMillis } from '../receipt'
 import { expectedWithdrawalDate } from '../payments'
@@ -41,66 +19,14 @@ import { listCategoryNames } from '../domain/categories'
 import { PAYMENT_TYPES, PAYMENT_TYPE_LABELS, TYPE_EXPENSE, TYPE_INCOME, newId, now } from '../types'
 import './AddScreen.css'
 
-const optionStyle = {
-  mt: 2,
-  border: 1,
-  borderColor: 'var(--kakeibo-border)',
-  bgcolor: 'var(--kakeibo-surface)',
-  backgroundImage: 'none',
-  overflow: 'hidden',
-  '&.MuiAccordion-root': { borderRadius: '12px' },
-  '&::before': { display: 'none' },
-  '& .MuiAccordionSummary-root': { minHeight: 52, px: 2 },
-} as const
-
-type EntrySelect = 'category' | 'payment' | 'account'
-
-// Select clones every child as an option. Ignore those injected props for headings.
-function PaymentGroupHeader({ children }: { children: ReactNode }) {
-  return <ListSubheader role="presentation">{children}</ListSubheader>
-}
-PaymentGroupHeader.muiSkipListHighlight = true
-type EntryField = EntrySelect | 'date'
-
-function useEntryFieldNavigation() {
-  const [openField, setOpenField] = useState<EntrySelect | null>(null)
-  const fields = useRef<Partial<Record<EntrySelect, { focus: () => void } | null>>>({})
-  const dateRef = useRef<HTMLInputElement>(null)
-  const advance = useRef<{ after: EntrySelect; to: EntryField } | null>(null)
-
-  const open = (field: EntrySelect) => {
-    fields.current[field]?.focus()
-    setOpenField(field)
-  }
-  const selectProps = (field: EntrySelect): Pick<SelectProps<string>, 'open' | 'onOpen' | 'onClose' | 'inputRef' | 'MenuProps'> => ({
-    open: openField === field,
-    inputRef: (element: { focus: () => void } | null) => { fields.current[field] = element },
-    onOpen: () => { advance.current = null; open(field) },
-    onClose: () => setOpenField(null),
-    MenuProps: {
-      slotProps: { transition: { onExited: () => {
-        // Wait for the current menu to release focus before opening another one.
-        const pending = advance.current
-        if (pending?.after !== field) return
-        advance.current = null
-        if (pending.to === 'date') dateRef.current?.focus()
-        else open(pending.to)
-      } } },
-    },
-  })
-  return {
-    open,
-    selectProps,
-    dateRef,
-    advanceAfterSelection: (to: EntryField) => {
-      if (openField) advance.current = { after: openField, to }
-    },
-  }
+function focusAfterSelection(field: React.RefObject<HTMLElement>) {
+  requestAnimationFrame(() => field.current?.focus())
 }
 
-function EntrySaveBar({ children, disabled, onSave }: {
+function EntrySaveBar({ children, disabled, onDiscard, onSave }: {
   children: ReactNode
   disabled: boolean
+  onDiscard: () => void
   onSave: () => void
 }) {
   const [viewportOverlap, setViewportOverlap] = useState(0)
@@ -121,8 +47,9 @@ function EntrySaveBar({ children, disabled, onSave }: {
     }
   }, [])
 
-  return <IonFooter className="entry-save-bar" style={{ '--entry-keyboard-overlap': `${viewportOverlap}px` } as CSSProperties}>
-    <IonButton expand="block" disabled={disabled} onClick={onSave}>{children}</IonButton>
+  return <IonFooter id="kakeibo-toast-anchor" className="entry-save-bar" style={{ '--entry-keyboard-overlap': `${viewportOverlap}px` } as CSSProperties}>
+    <IonButton type="button" fill="outline" color="danger" disabled={disabled} onClick={onDiscard}>破棄</IonButton>
+    <IonButton type="button" disabled={disabled} onClick={onSave}>{children}</IonButton>
   </IonFooter>
 }
 
@@ -193,7 +120,10 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
     setDraft((current) => ({ ...current, ...value }))
   }
   const amountField = useYenField(draft.amountYen, (amountYen) => patch({ amountYen }), { max: MAX_ENTRY_YEN, refundHint: draft.type === TYPE_EXPENSE })
-  const fieldNavigation = useEntryFieldNavigation()
+  const categoryRef = useRef<HTMLSelectElement>(null)
+  const paymentRef = useRef<HTMLSelectElement>(null)
+  const accountRef = useRef<HTMLSelectElement>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
   const zeroAmount = parseYenAmount(draft.amountYen).error === 'zero'
   const entryTitle = initial?.editingId ? '編集' : recoverable || !draft.type ? '記録する' : draft.type === TYPE_INCOME ? '収入を入力' : '支出を入力'
   useEffect(() => { onTitleChange?.(entryTitle) }, [entryTitle, onTitleChange])
@@ -239,7 +169,7 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
   if (recoverable) {
     return <div className="entry-screen-body">
       {!onTitleChange && <LargeTitle>{entryTitle}</LargeTitle>}
-      <Card><CardContent>
+      <Card><IonCardContent>
         <Stack spacing={1.5}>
           <Typography component="h2" variant="h6">入力途中の下書きがあります</Typography>
           <Typography variant="body2" color="text.secondary">
@@ -258,11 +188,11 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
             setConfirmDiscard(true)
           }}>下書きを破棄する</Button>
         </Stack>
-      </CardContent></Card>
+      </IonCardContent></Card>
       {confirmDiscard && <Modal title="下書きを破棄しますか？" onClose={() => setConfirmDiscard(false)}>
         <Stack spacing={2}>
           <Typography variant="body2">入力途中の内容をこの端末から削除します。</Typography>
-          {discardFailed && <Alert severity="error">下書きを削除できませんでした。もう一度お試しください。</Alert>}
+          {discardFailed && <Notice tone="error">下書きを削除できませんでした。もう一度お試しください。</Notice>}
           <Stack direction="row" spacing={1.5}>
             <Button variant="outline" onClick={() => setConfirmDiscard(false)}>キャンセル</Button>
             <Button color="#D32F2F" onClick={() => {
@@ -318,9 +248,6 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
     })
   }
   const selectedPayment = s.paymentMethods.find((method) => method.id === draft.paymentMethodId)
-  const selectedPaymentName = selectedPayment
-    ? `${selectedPayment.name}${selectedPayment.cardLastFour ? `（末尾 ${selectedPayment.cardLastFour}）` : ''}`
-    : draft.paymentMethodId ? '削除済みの決済方法' : '選択してください'
   const selectedPrepaidBalance = s.prepaidBalances.find((balance) => balance.methodId === draft.paymentMethodId)
   const paymentMatch = receiptResult ? matchReceiptPayment(receiptResult, s.paymentMethods) : null
   const receiptCategory = receiptResult && s.categories.some((item) => item.name === receiptResult.category) ? receiptResult.category : ''
@@ -355,7 +282,7 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
     <div className="entry-screen">
       <div className="entry-screen-body">
         {!onTitleChange && <LargeTitle>{entryTitle}</LargeTitle>}
-        {draftStorageFailed && <Alert severity="warning" sx={{ mb: 2 }}>{zeroAmount ? 'この端末に残っている下書きを削除できませんでした。' : 'この端末に下書きを保存できません。画面を閉じる前に明細を保存してください。'}</Alert>}
+        {draftStorageFailed && <Notice tone="warning" sx={{ mb: 2 }}>{zeroAmount ? 'この端末に残っている下書きを削除できませんでした。' : 'この端末に下書きを保存できません。画面を閉じる前に明細を保存してください。'}</Notice>}
         <div className="entry-amount">
           <div className="entry-amount-heading">
             <span className="entry-amount-label" aria-hidden="true">金額</span>
@@ -372,13 +299,13 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
             レシートから入力
             <IonIcon icon={chevronDownOutline} slot="end" aria-hidden="true" />
           </IonButton>
-          <Collapse in={receiptExpanded}>
-            <div className="entry-receipt-panel" id="entry-receipt-panel" role="region" aria-labelledby="entry-receipt-toggle">
+
+            <div className="entry-receipt-panel" hidden={!receiptExpanded} id="entry-receipt-panel" role="region" aria-labelledby="entry-receipt-toggle">
               <Stack spacing={1.5}>
                 <Typography variant="body2">AIが題名・合計金額・日付・品目・支払方法を読み取ります。商品ごとのお会計を計算したいときは「商品を読んで割り勘」を選んでください。</Typography>
-                {!configLoading && !aiAvailable && <Alert severity="info">{s.account ? 'AI読み取りは準備中、または設定を確認できません。通常の読み取りと手入力は利用できます。' : 'レシート読み取りにはログインが必要です。手入力はそのまま利用できます。'}</Alert>}
-                <Button disabled={reading || configLoading || !aiAvailable} startIcon={<CameraAltRoundedIcon />} onClick={() => { receiptMode.current = 'ai'; receiptItemsMode.current = false; receiptRef.current?.click() }}>{reading && receiptMode.current === 'ai' && !receiptItemsMode.current ? 'AIで読み取り中…' : 'AIでレシートを読み取る'}</Button>
-                <Button variant="outline" disabled={reading || configLoading || !aiAvailable} startIcon={<CalculateRoundedIcon />} onClick={() => { receiptMode.current = 'ai'; receiptItemsMode.current = true; receiptRef.current?.click() }}>{reading && receiptItemsMode.current ? '商品を読み取り中…' : '商品を読んで割り勘'}</Button>
+                {!configLoading && !aiAvailable && <Notice tone="info">{s.account ? 'AI読み取りは準備中、または設定を確認できません。通常の読み取りと手入力は利用できます。' : 'レシート読み取りにはログインが必要です。手入力はそのまま利用できます。'}</Notice>}
+                <Button disabled={reading || configLoading || !aiAvailable} startIcon={<IonIcon icon={cameraOutline} />} onClick={() => { receiptMode.current = 'ai'; receiptItemsMode.current = false; receiptRef.current?.click() }}>{reading && receiptMode.current === 'ai' && !receiptItemsMode.current ? 'AIで読み取り中…' : 'AIでレシートを読み取る'}</Button>
+                <Button variant="outline" disabled={reading || configLoading || !aiAvailable} startIcon={<IonIcon icon={calculatorOutline} />} onClick={() => { receiptMode.current = 'ai'; receiptItemsMode.current = true; receiptRef.current?.click() }}>{reading && receiptItemsMode.current ? '商品を読み取り中…' : '商品を読んで割り勘'}</Button>
                 <Button variant="text" disabled={reading || !s.account} onClick={() => { receiptMode.current = 'local'; receiptItemsMode.current = false; receiptRef.current?.click() }}>{reading && receiptMode.current === 'local' ? '読み取り中…' : '通常の読み取りを使う（外部AI送信なし）'}</Button>
               </Stack>
               <input ref={receiptRef} type="file" accept="image/*" hidden onChange={async (event) => {
@@ -393,9 +320,9 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
                 } finally { if (mounted.current) setReading(false) }
               }} />
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>AI読み取りでは、レシート画像と登録済みの品目名をOpenAIへ送信します。画像内の情報も送信されます。読み取りは誤ることがあります。カード末尾4桁は「決済」で登録できます。読み取れない項目は手入力してください。通常の読み取りは店名・金額・日付のみです。</Typography>
-              {receiptNotice && <Alert severity="info" sx={{ mt: 1.5 }}>{receiptNotice}</Alert>}
+              {receiptNotice && <Notice tone="info" sx={{ mt: 1.5 }}>{receiptNotice}</Notice>}
             </div>
-          </Collapse>
+
         </div>}
         <IonList className="entry-input-list" lines="none" aria-label="記録内容">
           <IonItem className="entry-input-row">
@@ -409,33 +336,44 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
               onKeyDown={(event) => {
                 if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return
                 event.preventDefault()
-                fieldNavigation.open('category')
+                const category = categoryRef.current
+                category?.focus()
+                // Some browsers expose focus only for programmatic select controls.
+                try { category?.showPicker?.() } catch { /* The user can open the focused field. */ }
               }}
             />
           </IonItem>
           {suggestions.length > 0 && <div className="entry-input-note"><Typography variant="caption" color="text.secondary">同じタイトルの過去の記録から（押したときだけ反映）</Typography>{suggestions.map((suggestion) => <Button key={`${suggestion.category}:${suggestion.paymentMethodId}`} variant="outline" sx={{ mt: 0.75 }} onClick={() => patch({ category: suggestion.category, ...(draft.type === TYPE_EXPENSE ? { paymentMethodId: suggestion.paymentMethodId } : {}) })}>{suggestion.category}{suggestion.paymentName && ` / ${suggestion.paymentName}`}を反映（{suggestion.count}件）</Button>)}</div>}
           <IonItem className="entry-input-row">
-            <span className="entry-input-label entry-select-label" id="category-label" onClick={() => fieldNavigation.open('category')}>品目</span>
-            <Select {...fieldNavigation.selectProps('category')} variant="standard" disableUnderline labelId="category-label" displayEmpty renderValue={(value) => value || '選択してください'} value={draft.category} onChange={(e) => patch({ category: e.target.value })}>
-              {listCategoryNames(s.categories, draft.type, draft.category).map((name) => <MenuItem key={name} value={name} onClick={() => fieldNavigation.advanceAfterSelection(isIncome ? 'account' : 'payment')}>{name}</MenuItem>)}
-            </Select>
+            <label className="entry-input-label" htmlFor="entry-category">品目</label>
+            <select id="entry-category" ref={categoryRef} value={draft.category} onChange={(event) => {
+              patch({ category: event.target.value })
+              focusAfterSelection(isIncome ? accountRef : paymentRef)
+            }}>
+              {!draft.category && <option value="">選択してください</option>}
+              {listCategoryNames(s.categories, draft.type, draft.category).map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
           </IonItem>
           {!isIncome && (
             <>
               <IonItem className="entry-input-row">
-                <span className="entry-input-label entry-select-label" id="payment-label" onClick={() => fieldNavigation.open('payment')}>決済方法</span>
-                <Select {...fieldNavigation.selectProps('payment')} variant="standard" disableUnderline labelId="payment-label" displayEmpty renderValue={() => selectedPaymentName} value={draft.paymentMethodId} onChange={(e) => patch({ paymentMethodId: e.target.value })}>
-                  {!draft.paymentMethodId && <MenuItem value="" onClick={() => fieldNavigation.advanceAfterSelection('account')}>選択してください</MenuItem>}
-                  {!!draft.paymentMethodId && !selectedPayment && <MenuItem value={draft.paymentMethodId} disabled>削除済みの決済方法</MenuItem>}
-                  {PAYMENT_TYPES.flatMap((type) => {
+                <label className="entry-input-label" htmlFor="entry-payment">決済方法</label>
+                <select id="entry-payment" ref={paymentRef} value={draft.paymentMethodId} onChange={(event) => {
+                  const paymentMethodId = event.target.value
+                  patch({ paymentMethodId })
+                  const type = s.paymentMethods.find((method) => method.id === paymentMethodId)?.type
+                  focusAfterSelection(type === 'credit' || type === 'prepaid' ? dateRef : accountRef)
+                }}>
+                  {!draft.paymentMethodId && <option value="">選択してください</option>}
+                  {!!draft.paymentMethodId && !selectedPayment && <option value={draft.paymentMethodId} disabled>削除済みの決済方法</option>}
+                  {PAYMENT_TYPES.map((type) => {
                     const methods = s.paymentMethods.filter((method) => method.type === type)
-                    if (methods.length === 0) return []
-                    return [
-                      <PaymentGroupHeader key={`${type}-header`}>{PAYMENT_TYPE_LABELS[type]}</PaymentGroupHeader>,
-                      ...methods.map((method) => <MenuItem key={method.id} value={method.id} onClick={() => fieldNavigation.advanceAfterSelection(type === 'credit' || type === 'prepaid' ? 'date' : 'account')}>{method.name}{method.cardLastFour ? `（末尾 ${method.cardLastFour}）` : ''}</MenuItem>),
-                    ]
+                    if (!methods.length) return null
+                    return <optgroup key={type} label={PAYMENT_TYPE_LABELS[type]}>
+                      {methods.map((method) => <option key={method.id} value={method.id}>{method.name}{method.cardLastFour ? `（末尾 ${method.cardLastFour}）` : ''}</option>)}
+                    </optgroup>
                   })}
-                </Select>
+                </select>
               </IonItem>
               {selectedPrepaidBalance && <div className="entry-input-note"><Typography variant="caption" color="text.secondary">現在残高 {yen(selectedPrepaidBalance.balance)}</Typography></div>}
               {selectedPayment?.type === 'credit' && (
@@ -449,12 +387,13 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
             label={isIncome ? '入金先の口座・財布' : '支出元の口座・財布'}
             value={draft.cashAccountId ?? (draft.editingId ? s.expenses.find((row) => row.id === draft.editingId)?.cashAccountId ?? '' : isIncome ? '' : selectedPayment?.cashAccountId ?? '')}
             onChange={(cashAccountId) => patch({ cashAccountId })}
-            selectProps={fieldNavigation.selectProps('account')}
-            onSelect={() => fieldNavigation.advanceAfterSelection('date')}
+            selectRef={accountRef}
+            inline
+            onSelect={() => focusAfterSelection(dateRef)}
           /></div>}
           <IonItem className="entry-input-row entry-date-row">
             <label className="entry-input-label" htmlFor="entry-date">記録日時</label>
-            <input id="entry-date" type="datetime-local" ref={fieldNavigation.dateRef} value={toLocalInput(draft.purchasedAtMillis)} onChange={(event) => patch({ purchasedAtMillis: fromLocalInput(event.target.value) })} />
+            <input id="entry-date" type="datetime-local" ref={dateRef} value={toLocalInput(draft.purchasedAtMillis)} onChange={(event) => patch({ purchasedAtMillis: fromLocalInput(event.target.value) })} />
           </IonItem>
           <div className="entry-date-actions">
             <IonButton fill="clear" size="small" onClick={() => patch({ purchasedAtMillis: now() })}>
@@ -465,36 +404,37 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
 
         {!isIncome && (
           <>
-            <Accordion disableGutters elevation={0} sx={optionStyle} expanded={splitExpanded ?? (draft.splits.length > 0 || !!draft.receiptSplit?.items.length)} onChange={(_, expanded) => setSplitExpanded(expanded)}>
-              <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />} id="entry-split-toggle" aria-controls="entry-split-panel">
-                <Typography fontWeight={600}>割り勘</Typography>
-                <Typography color="text.secondary" className="entry-split-status">
+            <IonAccordionGroup className="entry-split" value={(splitExpanded ?? (draft.splits.length > 0 || !!draft.receiptSplit?.items.length)) ? 'split' : undefined}
+              onIonChange={(event) => { if (event.target === event.currentTarget) setSplitExpanded(event.detail.value === 'split') }}>
+            <IonAccordion value="split">
+              <IonItem slot="header" lines="none">
+                <IonLabel>割り勘</IonLabel>
+                <span slot="end" className="entry-split-status">
                   {draft.splits.length > 0 ? `${draft.splits.length}人` : draft.receiptSplit?.items.length ? '商品別に入力中' : 'なし'}
-                </Typography>
-              </AccordionSummary>
-              <AccordionDetails>
-                <Button variant="outline" startIcon={<CalculateRoundedIcon />} onClick={openReceiptSplit} sx={{ mb: 2 }}>{draft.receiptSplit?.items.length ? `商品を選んで計算（${draft.receiptSplit.items.length}行）` : '商品を選んで計算・手入力'}</Button>
+                </span>
+              </IonItem>
+              <div slot="content" className="entry-split-content">
+                <Button variant="outline" startIcon={<IonIcon icon={calculatorOutline} />} onClick={openReceiptSplit} sx={{ mb: 2 }}>{draft.receiptSplit?.items.length ? `商品を選んで計算（${draft.receiptSplit.items.length}行）` : '商品を選んで計算・手入力'}</Button>
                 {s.members.length === 0 && draft.splits.length === 0 ? (
                   <Typography variant="body2" color="text.secondary">「割り勘」タブでメンバーを追加すると、この支出から他の人の負担を割り当てられます。</Typography>
                 ) : (
                   <Stack spacing={2}>
                     {draft.splits.map((split, index) => (
                       <Stack key={index} direction="row" alignItems="center" spacing={1}>
-                        <FormControl fullWidth>
-                          <InputLabel id={`member-${index}`}>人</InputLabel>
-                          <Select labelId={`member-${index}`} label="人" value={split.memberId} onChange={(e) => { const next = [...draft.splits]; next[index] = { ...next[index], memberId: e.target.value }; patch({ splits: next }) }}>
-                            {!s.members.some((member) => member.id === split.memberId) && <MenuItem value={split.memberId} disabled>削除されたメンバー（選び直してください）</MenuItem>}
-                            {s.members.map((member) => <MenuItem key={member.id} value={member.id}>{member.name}</MenuItem>)}
-                          </Select>
-                        </FormControl>
+                        <IonItem className="entry-split-person" lines="none">
+                          <select aria-label={`人（${index + 1}）`} value={split.memberId} onChange={(e) => { const next = [...draft.splits]; next[index] = { ...next[index], memberId: e.target.value }; patch({ splits: next }) }}>
+                            {!s.members.some((member) => member.id === split.memberId) && <option value={split.memberId} disabled>削除されたメンバー（選び直してください）</option>}
+                            {s.members.map((member) => <option key={member.id} value={member.id}>{member.name}</option>)}
+                          </select>
+                        </IonItem>
                         <Field onCalculate={(value) => { const next = [...draft.splits]; next[index] = { ...next[index], amount: value }; patch({ splits: next }) }} label="円" inputMode="numeric" value={split.amount} onChange={(e) => { const next = [...draft.splits]; next[index] = { ...next[index], amount: e.target.value.replace(/[^0-9]/g, '') }; patch({ splits: next }) }} sx={{ maxWidth: 165 }} />
-                        <IconButton aria-label="削除" onClick={() => patch({ splits: draft.splits.filter((_, itemIndex) => itemIndex !== index) })}><CloseRoundedIcon /></IconButton>
+                        <IonButton className="entry-split-remove" fill="clear" aria-label="削除" onClick={() => patch({ splits: draft.splits.filter((_, itemIndex) => itemIndex !== index) })}><IonIcon slot="icon-only" icon={closeOutline} aria-hidden="true" /></IonButton>
                       </Stack>
                     ))}
                     <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-                      <Button variant="text" disabled={s.members.length === 0} startIcon={<AddRoundedIcon />} onClick={() => patch({ splits: [...draft.splits, { memberId: s.members[0].id, amount: '' }] })} sx={{ width: 'fit-content' }}>人を追加</Button>
+                      <Button variant="text" disabled={s.members.length === 0} startIcon={<IonIcon icon={addOutline} />} onClick={() => patch({ splits: [...draft.splits, { memberId: s.members[0].id, amount: '' }] })} sx={{ width: 'fit-content' }}>人を追加</Button>
                       {draft.splits.length > 0 && (
-                        <Button variant="outline" startIcon={<CalculateRoundedIcon />} onClick={fillEqualSplits} sx={{ width: 'fit-content' }}>均等割りを入力</Button>
+                        <Button variant="outline" startIcon={<IonIcon icon={calculatorOutline} />} onClick={fillEqualSplits} sx={{ width: 'fit-content' }}>均等割りを入力</Button>
                       )}
                     </Stack>
                     {draft.splits.length > 0 && (
@@ -506,19 +446,17 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
                     )}
                   </Stack>
                 )}
-              </AccordionDetails>
-            </Accordion>
+              </div>
+            </IonAccordion>
+            </IonAccordionGroup>
           </>
         )}
 
-        {duplicates.length > 0 && <Alert severity="warning" sx={{ mt: 2 }}>同じ日・金額{isIncome ? '' : '・決済方法'}の記録が{duplicates.length}件あります。保存前に重複を確認してください。</Alert>}
+        {duplicates.length > 0 && <Notice tone="warning" sx={{ mt: 2 }}>同じ日・金額{isIncome ? '' : '・決済方法'}の記録が{duplicates.length}件あります。保存前に重複を確認してください。</Notice>}
         {s.account && !draft.editingId && !isIncome && <GmailImport mode="candidates" onImport={importGmailDraft} focusRequest={gmailFocusRequest} />}
-        <div className="entry-form-actions">
-          <Typography variant="caption" color="text.secondary">{draftStatus} 画像は保存せず、別端末には同期しません。</Typography>
-          <IonButton fill="clear" size="small" disabled={reading || saving} onClick={discardInput} color="danger">破棄</IonButton>
-        </div>
+        <Typography variant="caption" color="text.secondary" className="entry-draft-note">{draftStatus} 画像は保存せず、別端末には同期しません。</Typography>
       </div>
-      <EntrySaveBar disabled={reading || saving} onSave={() => void save()}>
+      <EntrySaveBar disabled={reading || saving} onDiscard={discardInput} onSave={() => void save()}>
         {saving ? '保存中…' : draft.editingId ? '更新' : '保存'}
       </EntrySaveBar>
       {duplicateConfirmedDraft && <Modal title="同じ内容の記録があります" onClose={() => setDuplicateConfirmedDraft(null)}><Stack spacing={1.5}>
@@ -534,9 +472,9 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
         <Typography>品目：{receiptCategory || '自動選択なし'}</Typography>
         <Typography sx={{ overflowWrap: 'anywhere' }}>読み取った支払方法：{receiptResult.paymentLabel || '読み取れませんでした'}{receiptResult.cardLastFour && `（末尾 ${receiptResult.cardLastFour}）`}</Typography>
         <Typography sx={{ overflowWrap: 'anywhere' }}>記録する決済方法：{s.paymentMethods.find((method) => method.id === paymentMatch?.id)?.name || (selectedPayment ? `${selectedPayment.name}（現在の選択を維持）` : '自動選択なし')}</Typography>
-        {receiptResult.engine === 'openai' && <Alert severity={paymentMatch?.id ? 'info' : 'warning'}>{paymentMatch?.message}</Alert>}
-        {receiptResult.warnings.map((warning, index) => <Alert key={index} severity="warning">{warning}</Alert>)}
-        {receiptWantsSplit && <Alert severity="info">商品明細 {receiptResult.items.length}行。反映後に商品を頼んだ人を選べます。読めなかった行や金額は手入力してください。商品読み取りは通常のAI読み取りより時間・出力トークンが増える場合があります。</Alert>}
+        {receiptResult.engine === 'openai' && <Notice tone={paymentMatch?.id ? 'info' : 'warning'}>{paymentMatch?.message}</Notice>}
+        {receiptResult.warnings.map((warning, index) => <Notice key={index} tone="warning">{warning}</Notice>)}
+        {receiptWantsSplit && <Notice tone="info">商品明細 {receiptResult.items.length}行。反映後に商品を頼んだ人を選べます。読めなかった行や金額は手入力してください。商品読み取りは通常のAI読み取りより時間・出力トークンが増える場合があります。</Notice>}
         <Typography variant="body2" color="text.secondary">読み取れた項目を入力欄へ反映します。読み取れなかった項目は現在の入力を維持します。決済方法を含め、反映後に確認・修正してください。この操作だけでは保存されません。</Typography>
         <Button onClick={applyReceipt}>{receiptWantsSplit ? '候補を反映して商品を選ぶ' : '候補を入力欄に反映する'}</Button>
         <Button variant="text" onClick={() => setReceiptResult(null)}>反映せず閉じる</Button>

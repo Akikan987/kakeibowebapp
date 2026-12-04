@@ -62,7 +62,7 @@ test('拡大を許可し、Androidの単一theme-colorと安全領域を維持�
   assert.match(theme, /env\(safe-area-inset-bottom, 0px\)/)
   assert.match(theme, /useMediaQuery\('\(prefers-reduced-motion: reduce\)'\)/)
   const app = source('src/App.tsx')
-  assert.match(app, /tab !== 'add' && \(\s*<nav className="kakeibo-navigation"/)
+  assert.match(app, /tab !== 'add' && \(\s*<nav [^>]*className="kakeibo-navigation"/)
   const css = source('src/index.css')
   assert.match(css, /--ion-safe-area-top: env\(safe-area-inset-top, 0px\)/)
   assert.match(css, /--ion-safe-area-bottom: env\(safe-area-inset-bottom, 0px\)/)
@@ -80,12 +80,11 @@ test('動きを抑える設定はポータルも含めて適用し、本文の�
   assert.doesNotMatch(css, /body\s*\{[^}]*user-select: none/)
 })
 
-test('ダイアログの名前に閉じるボタンを含めず、MUIの見出しIDと重複しない', () => {
+test('Ionicダイアログの名前と本文の見出しは同じタイトルを使う', () => {
   const ui = source('src/components/ui.tsx')
-  assert.match(ui, /aria-labelledby=\{titleId\}/)
-  assert.match(ui, /<DialogTitle component="div" id=\{`\$\{titleId\}-header`\}/)
-  assert.match(ui, /<Typography id=\{titleId\} component="h2"/)
-  assert.match(ui, /<IconButton aria-label="閉じる" onClick=\{onClose\}/)
+  assert.match(ui, /<IonModal\b[\s\S]*?htmlAttributes=\{\{ 'aria-label': title \}\}/)
+  assert.match(ui, /<h2>\{title\}<\/h2>/)
+  assert.match(ui, /<IonButton fill="clear" aria-label="閉じる" onClick=\{requestClose\}/)
 })
 
 test('検証画面は開発限定で、アカウントストアやAPIを呼ばない', () => {

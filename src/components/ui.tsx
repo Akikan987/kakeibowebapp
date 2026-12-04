@@ -1,30 +1,14 @@
-import { useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react'
+import { IonButton, IonCard, IonIcon, IonItem, IonModal, IonToast } from '@ionic/react'
+import { calculatorOutline, chevronBack, chevronForward, closeOutline } from 'ionicons/icons'
+import { styled, type SxProps, type Theme } from '@mui/material/styles'
 import { registerModalBackHandler } from '../sectionNavigation'
-import CalculateOutlinedIcon from '@mui/icons-material/CalculateOutlined'
-import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded'
-import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded'
-import CloseRoundedIcon from '@mui/icons-material/CloseRounded'
 import { AmountCalculator } from './AmountCalculator'
-import {
-  Alert,
-  Box,
-  Button as MuiButton,
-  Card as MuiCard,
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  Divider as MuiDivider,
-  Snackbar,
-  Stack,
-  TextField,
-  IconButton,
-  InputAdornment,
-  Typography,
-  type ButtonProps as MuiButtonProps,
-  type CardProps,
-  type SxProps,
-  type Theme,
-} from '@mui/material'
+import './ui.css'
+
+const StyledCard = styled(IonCard)({})
+const StyledButton = styled(IonButton)({})
+const StyledField = styled('div')({})
 
 export const yen = (v: number) => `¥${v.toLocaleString('ja-JP')}`
 
@@ -49,40 +33,39 @@ export const toLocalInput = (ms: number) => {
 export const fromLocalInput = (s: string) => new Date(s).getTime()
 
 export function Screen({ children }: { children: ReactNode }) {
-  return <Box sx={{ px: { xs: 2.5, sm: 4 }, pb: 5, minWidth: 0, '& .MuiTypography-root': { overflowWrap: 'anywhere' } }}>{children}</Box>
+  return <div className="ledger-screen">{children}</div>
 }
 
 export function LargeTitle({ children }: { children: ReactNode }) {
-  return (
-    <Typography variant="h4" component="h1" sx={{ pt: 3, pb: 2 }}>
-      {children}
-    </Typography>
-  )
+  return <h1 className="ledger-screen-title">{children}</h1>
 }
 
 export function SectionHeader({ children }: { children: ReactNode }) {
-  return (
-    <Typography
-      variant="subtitle2"
-      component="h2"
-      color="text.secondary"
-      sx={{ mt: 4, mb: 1.5, px: 0.5, letterSpacing: '0.01em' }}
-    >
-      {children}
-    </Typography>
-  )
+  return <h2 className="ledger-section-title">{children}</h2>
 }
 
-export function Card({ children, sx, ...props }: CardProps) {
-  return (
-    <MuiCard sx={{ borderRadius: '24px', ...sx }} {...props}>
-      {children}
-    </MuiCard>
-  )
+export function Card({ className, variant, ...props }: ComponentProps<typeof StyledCard> & { variant?: 'outlined' }) {
+  return <StyledCard {...props} className={`ledger-card${className ? ` ${className}` : ''}`} data-outlined={variant} />
 }
 
 export function Divider() {
-  return <MuiDivider component="div" sx={{ mx: 3 }} />
+  return <hr className="ledger-divider" />
+}
+
+export function Notice({ children, tone = 'info', action, onClose, sx }: {
+  children: ReactNode
+  tone?: 'info' | 'warning' | 'error' | 'success'
+  action?: ReactNode
+  onClose?: () => void
+  sx?: SxProps<Theme>
+}) {
+  return <StyledField className="ledger-notice" data-tone={tone} sx={sx}>
+    <div role={tone === 'error' || tone === 'warning' ? 'alert' : 'status'}>{children}</div>
+    {(action || onClose) && <div className="ledger-notice-actions">
+      {action}
+      {onClose && <IonButton fill="clear" aria-label="閉じる" onClick={onClose}><IonIcon slot="icon-only" icon={closeOutline} aria-hidden="true" /></IonButton>}
+    </div>}
+  </StyledField>
 }
 
 export function MonthSwitcher({ year, month, onPrevious, onNext, sx }: {
@@ -94,11 +77,11 @@ export function MonthSwitcher({ year, month, onPrevious, onNext, sx }: {
 }) {
   return (
     <Card sx={sx}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 1.5, py: 1 }}>
-        <IconButton onClick={onPrevious} color="primary" aria-label="前の月"><ChevronLeftRoundedIcon /></IconButton>
-        <Typography variant="h6" aria-live="polite">{year}年{month}月</Typography>
-        <IconButton onClick={onNext} color="primary" aria-label="次の月"><ChevronRightRoundedIcon /></IconButton>
-      </Stack>
+      <div className="ledger-month-switcher">
+        <IonButton fill="clear" onClick={onPrevious} aria-label="前の月"><IonIcon slot="icon-only" icon={chevronBack} aria-hidden="true" /></IonButton>
+        <span aria-live="polite">{year}年{month}月</span>
+        <IonButton fill="clear" onClick={onNext} aria-label="次の月"><IonIcon slot="icon-only" icon={chevronForward} aria-hidden="true" /></IonButton>
+      </div>
     </Card>
   )
 }
@@ -114,25 +97,27 @@ type FieldProps = {
 } & Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>
 
 export function Field({ label, inputRef, sx, error, helperText, onCalculate, calculatorAllowNegative = false, ...props }: FieldProps) {
+  const generatedId = useId()
+  const inputId = props.id ?? generatedId
+  const hintId = `${inputId}-hint`
+  const describedBy = [props['aria-describedby'], helperText && hintId].filter(Boolean).join(' ') || undefined
   const [calculatorOpen, setCalculatorOpen] = useState(false)
   return (
-    <><TextField
-      label={label}
-      inputRef={inputRef}
-      fullWidth
-      error={error}
-      helperText={helperText}
-      value={props.value}
-      defaultValue={props.defaultValue}
-      onChange={props.onChange}
-      type={props.type}
-      placeholder={props.placeholder}
-      disabled={props.disabled}
-      autoFocus={props.autoFocus}
-      autoComplete={props.autoComplete}
-      slotProps={{ htmlInput: props, input: onCalculate ? { endAdornment: <InputAdornment position="end"><IconButton size="small" aria-label={`${label}を電卓で計算`} disabled={props.disabled || props.readOnly} edge="end" onClick={() => setCalculatorOpen(true)}><CalculateOutlinedIcon /></IconButton></InputAdornment> } : undefined }}
-      sx={sx}
-    />{calculatorOpen && onCalculate && <AmountCalculator label={label} initial={String(props.value ?? '')} allowNegative={calculatorAllowNegative} onApply={onCalculate} onClose={() => setCalculatorOpen(false)} />}</>
+    <>
+      <StyledField className="ledger-field" data-invalid={error || undefined} data-disabled={props.disabled || undefined} sx={sx}>
+        <IonItem className="ledger-field-item" lines="none">
+          <div className="ledger-field-control">
+            <label htmlFor={inputId}>{label}{props.required && <span aria-hidden="true"> *</span>}</label>
+            <input {...props} id={inputId} ref={inputRef} aria-invalid={error || props['aria-invalid']} aria-describedby={describedBy} />
+          </div>
+          {onCalculate && <IonButton slot="end" fill="clear" type="button" aria-label={`${label}を電卓で計算`} disabled={props.disabled || props.readOnly} onClick={() => setCalculatorOpen(true)}>
+            <IonIcon slot="icon-only" icon={calculatorOutline} aria-hidden="true" />
+          </IonButton>}
+        </IonItem>
+        {helperText && <div id={hintId} className="ledger-field-hint" role={error ? 'alert' : undefined}>{helperText}</div>}
+      </StyledField>
+      {calculatorOpen && onCalculate && <AmountCalculator label={label} initial={String(props.value ?? '')} allowNegative={calculatorAllowNegative} onApply={onCalculate} onClose={() => setCalculatorOpen(false)} />}
+    </>
   )
 }
 
@@ -140,37 +125,32 @@ export function Button({
   children,
   variant = 'primary',
   color,
-  sx,
+  size,
+  startIcon,
+  endIcon,
+  className,
+  style,
   ...props
 }: {
   children: ReactNode
   variant?: 'primary' | 'outline' | 'text'
   color?: string
-} & Omit<MuiButtonProps, 'variant' | 'color'>) {
+  startIcon?: ReactNode
+  endIcon?: ReactNode
+  size?: 'small' | 'medium' | 'large'
+} & Omit<ComponentProps<typeof StyledButton>, 'color' | 'size'>) {
   return (
-    <MuiButton
+    <StyledButton
       {...props}
-      fullWidth
-      variant={
-        variant === 'primary'
-          ? 'contained'
-          : variant === 'outline'
-            ? 'outlined'
-            : 'text'
-      }
-      sx={{
-        ...(color && variant === 'primary'
-          ? {
-              bgcolor: color,
-              '@media (hover: hover) and (pointer: fine)': { '&:hover': { bgcolor: color, filter: 'brightness(0.92)' } },
-              '@media (hover: none), (pointer: coarse)': { '&:hover': { bgcolor: color } },
-            }
-          : {}),
-        ...sx,
-      }}
+      className={`ledger-button${className ? ` ${className}` : ''}`}
+      fill={variant === 'primary' ? 'solid' : variant === 'outline' ? 'outline' : 'clear'}
+      size={size === 'medium' ? 'default' : size}
+      style={color && variant === 'primary' ? { ...style, '--background': color, '--color': '#fff' } as CSSProperties : style}
     >
+      {startIcon && <span className="ledger-button-icon" slot="start" aria-hidden="true">{startIcon}</span>}
       {children}
-    </MuiButton>
+      {endIcon && <span className="ledger-button-icon" slot="end" aria-hidden="true">{endIcon}</span>}
+    </StyledButton>
   )
 }
 
@@ -185,22 +165,22 @@ export function Modal({
   onClose: () => void
   dismissible?: boolean
 }) {
-  const titleId = useId()
-  const close = useRef(onClose)
-  close.current = () => { if (dismissible) onClose() }
+  const modal = useRef<HTMLIonModalElement>(null)
+  const requestClose = () => { if (dismissible) void modal.current?.dismiss() }
+  const close = useRef(requestClose)
+  close.current = requestClose
   useLayoutEffect(() => registerModalBackHandler(() => close.current()), [])
   return (
-    <Dialog open onClose={dismissible ? onClose : undefined} disableEscapeKeyDown={!dismissible} aria-labelledby={titleId} fullWidth maxWidth="xs" scroll="paper">
-      <DialogTitle component="div" id={`${titleId}-header`} sx={{ px: 3, pt: 2.5, pb: 2, maxHeight: '40dvh', overflowY: 'auto', overscrollBehavior: 'contain', flexShrink: 0 }}>
-        <Stack direction="row" alignItems="flex-start" spacing={1.5}>
-          <Typography id={titleId} component="h2" variant="h6" sx={{ flex: 1, minWidth: 0, pt: 1, overflowWrap: 'anywhere' }}>{title}</Typography>
-          {dismissible && <IconButton aria-label="閉じる" onClick={onClose} sx={{ mr: -1, position: 'sticky', top: 0 }}><CloseRoundedIcon /></IconButton>}
-        </Stack>
-      </DialogTitle>
-      <DialogContent sx={{ px: 3, pt: '8px !important', pb: 3 }}>
-        {children}
-      </DialogContent>
-    </Dialog>
+    <IonModal key={title} ref={modal} isOpen className="ledger-modal" animated={!window.matchMedia('(prefers-reduced-motion: reduce)').matches}
+      canDismiss={dismissible} backdropDismiss={dismissible} htmlAttributes={{ 'aria-label': title }} onDidDismiss={onClose}>
+      <div className="ledger-dialog">
+        <div className="ledger-dialog-heading">
+          <h2>{title}</h2>
+          {dismissible && <IonButton fill="clear" aria-label="閉じる" onClick={requestClose}><IonIcon slot="icon-only" icon={closeOutline} aria-hidden="true" /></IonButton>}
+        </div>
+        <div className="ledger-dialog-content">{children}</div>
+      </div>
+    </IonModal>
   )
 }
 
@@ -216,22 +196,11 @@ export function Toast({
   action?: { label: string; onClick: () => void }
 }) {
   return (
-    <Snackbar
-      open
-      anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-      onClose={onDone}
-      sx={{ bottom: 'calc(6.5rem + env(safe-area-inset-bottom))' }}
-    >
-      <Alert
-        severity={kind === 'error' ? 'error' : 'success'}
-        variant="filled"
-        onClose={onDone}
-        closeText="閉じる"
-        action={action && <MuiButton color="inherit" size="small" onClick={action.onClick}>{action.label}</MuiButton>}
-        sx={{ width: '100%', borderRadius: 2 }}
-      >
-        {text}
-      </Alert>
-    </Snackbar>
+    <IonToast isOpen className="ledger-toast" positionAnchor="kakeibo-toast-anchor" message={text} color={kind === 'error' ? 'danger' : undefined} onDidDismiss={onDone}
+      buttons={[
+        ...(action ? [{ text: action.label, handler: action.onClick }] : []),
+        { icon: closeOutline, role: 'cancel', htmlAttributes: { 'aria-label': '閉じる' } },
+      ]}
+    />
   )
 }

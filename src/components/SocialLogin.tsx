@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material'
+import { IonButton, IonSpinner } from '@ionic/react'
+import { Box, Stack, Typography } from '@mui/material'
 import { ApiError, apiSocialConnections, apiSocialProviders, apiSocialStart, apiSocialUnlink, type SocialProvider, type SocialProviderId } from '../api'
-import { Field, Modal } from './ui'
+import { AuthInput, AuthNotice } from './AuthUi'
+import { Modal } from './ui'
 import { isAndroidNative } from '../native/notifications'
 import { isHybridNative } from '../native/runtime'
 import { beginNativeLogin, openAccountInBrowser } from '../native/auth'
@@ -66,39 +68,38 @@ export function SocialLogin({ token, disabled = false, onBusyChange }: { token?:
   }
   if (isHybridNative()) return <Stack spacing={1.5}>
     <Typography variant="subtitle2">{token ? 'アカウントの外部連携' : 'Google・LINEでログイン'}</Typography>
-    <Button disabled={disabled || busy} variant="outlined" onClick={() => {
+    <IonButton className="auth-button" expand="block" disabled={disabled || busy} fill="outline" onClick={() => {
       setBusy(true); setError('')
       void (token ? openAccountInBrowser() : beginNativeLogin()).catch((err) => setError(err instanceof Error ? err.message : '認証を開始できませんでした')).finally(() => setBusy(false))
-    }}>{token ? 'ブラウザーで連携を管理' : 'ブラウザーでログインしてアプリへ戻る'}</Button>
+    }}>{token ? 'ブラウザーで連携を管理' : 'ブラウザーでログインしてアプリへ戻る'}</IonButton>
     <Typography variant="caption">システムブラウザーでいつもの方法を選び、表示されたアカウントを確認してアプリへのログインを許可してください。連携管理ではブラウザー側も同じアカウントか確認してください。</Typography>
-    {!token && <Button onClick={() => window.dispatchEvent(new Event('kakeibo:native-complete'))}>ブラウザーで許可済み：ログインを確認</Button>}
-    {error && <Alert severity="error">{error}</Alert>}
+    {!token && <IonButton className="auth-button" fill="clear" onClick={() => window.dispatchEvent(new Event('kakeibo:native-complete'))}>ブラウザーで許可済み：ログインを確認</IonButton>}
+    {error && <AuthNotice kind="danger">{error}</AuthNotice>}
   </Stack>
   const visibleProviders = providers.filter((provider) => provider.enabled || linked.includes(provider.id))
   return <Stack spacing={1.5}>
     <Typography variant="subtitle2">{token ? '外部サービスとの連携' : '外部サービスで続ける'}</Typography>
-    {loading ? <Box role="status" sx={{ textAlign: 'center', p: 2 }}><CircularProgress size={22} aria-label="ログイン方法を読み込み中" /></Box> : visibleProviders.length > 0 &&
+    {loading ? <Box role="status" aria-label="ログイン方法を読み込み中" sx={{ textAlign: 'center', p: 2 }}><IonSpinner aria-hidden="true" /></Box> : visibleProviders.length > 0 &&
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
-        {visibleProviders.map((provider) => <Button key={provider.id} variant="outlined" disabled={busy || disabled || (native && !linked.includes(provider.id))}
-          sx={{ minHeight: 48, textTransform: 'none', borderColor: 'divider', color: 'text.primary' }}
+        {visibleProviders.map((provider) => <IonButton key={provider.id} className="auth-button auth-provider-button" fill="outline" disabled={busy || disabled || (native && !linked.includes(provider.id))}
           onClick={() => { if (token) { setSelection(provider.id); setPassword(''); setError('') } else void start(provider.id) }}>
           <Stack spacing={0.25}><span>{provider.name}</span><Typography variant="caption" color="text.secondary">
             {linked.includes(provider.id) ? '連携済み・解除' : token ? '連携する' : 'ログイン / 登録'}
           </Typography></Stack>
-        </Button>)}
+        </IonButton>)}
       </Box>}
-    {native && <Alert severity="info">Androidアプリ版はメール・パスワードでログインしてください。Google／LINEはブラウザー版で利用できます。ブラウザー版とはログイン状態が別です。</Alert>}
+    {native && <AuthNotice kind="info">Androidアプリ版はメール・パスワードでログインしてください。Google／LINEはブラウザー版で利用できます。ブラウザー版とはログイン状態が別です。</AuthNotice>}
     {!loading && providers.length > 0 && providers.every((p) => !p.enabled) && <Typography variant="caption" color="text.secondary">外部ログインは設定準備中です。メールでのログイン・登録は利用できます。</Typography>}
     <Typography variant="caption" color="text.secondary">{token ? '連携先は各サービス1アカウントです。解除時は、この端末以外のログインも無効になります。' : '登録済みの方は、いつもの方法でログインして「設定」から連携してください。同じメールでも自動統合しません。'}</Typography>
-    {error && !selection && <Alert severity="error" action={!providers.length && !loading ? <Button onClick={() => setAttempt((v) => v + 1)}>再試行</Button> : undefined}>{error}</Alert>}
-    {notice && <Alert severity="success">{notice}</Alert>}
-    {selection && <Modal title={`${labels[selection]}${linked.includes(selection) ? 'の連携を解除' : 'と連携'}`} onClose={() => { if (!busy) setSelection(null) }}>
-      <Box component="form" onSubmit={(event) => { event.preventDefault(); if (!busy) void submit() }}><Stack spacing={2}>
+    {error && !selection && <AuthNotice kind="danger" action={!providers.length && !loading ? <IonButton className="auth-button" fill="clear" onClick={() => setAttempt((v) => v + 1)}>再試行</IonButton> : undefined}>{error}</AuthNotice>}
+    {notice && <AuthNotice kind="success">{notice}</AuthNotice>}
+    {selection && <Modal title={`${labels[selection]}${linked.includes(selection) ? 'の連携を解除' : 'と連携'}`} dismissible={!busy} onClose={() => { if (!busy) setSelection(null) }}>
+      <form onSubmit={(event) => { event.preventDefault(); if (!busy) void submit() }}><Stack spacing={2}>
         <Typography variant="body2">家計簿の現在のパスワードを入力してください。{!linked.includes(selection) && '続けると外部サービスの認証画面が開きます。'}</Typography>
-        <Field label="現在のパスワード" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-        {error && <Alert severity="error">{error}</Alert>}
-        <Button type="submit" variant="contained" disabled={busy || !password}>{busy ? '処理中…' : linked.includes(selection) ? '連携を解除する' : '認証へ進む'}</Button>
-      </Stack></Box>
+        <AuthInput label="現在のパスワード" name="password" type="password" required autocomplete="current-password" value={password} onValueChange={setPassword} />
+        {error && <AuthNotice kind="danger">{error}</AuthNotice>}
+        <IonButton className="auth-button" type="submit" expand="block" disabled={busy || !password}>{busy ? '処理中…' : linked.includes(selection) ? '連携を解除する' : '認証へ進む'}</IonButton>
+      </Stack></form>
     </Modal>}
   </Stack>
 }

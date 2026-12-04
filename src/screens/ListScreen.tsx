@@ -1,39 +1,15 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
-import ContentCopyRoundedIcon from '@mui/icons-material/ContentCopyRounded'
-import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
-import FilterListRoundedIcon from '@mui/icons-material/FilterListRounded'
-import SearchRoundedIcon from '@mui/icons-material/SearchRounded'
-import UndoRoundedIcon from '@mui/icons-material/UndoRounded'
-import MoreVertRoundedIcon from '@mui/icons-material/MoreVertRounded'
+import { useEffect, useMemo, useState } from 'react'
+import { IonAccordion, IonAccordionGroup, IonCheckbox, IonIcon, IonItem, IonLabel, IonList, IonSearchbar } from '@ionic/react'
+import { copyOutline, ellipsisVertical, filterOutline, returnUpBackOutline, trashOutline } from 'ionicons/icons'
 import { RefundHistory, RefundModal } from '../components/Refunds'
-import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
-  Box,
-  CardContent,
-  Checkbox,
-  FormControl,
-  FormControlLabel,
-  IconButton,
-  InputAdornment,
-  InputLabel,
-  List,
-  ListItemButton,
-  ListItemText,
-  ListItemIcon,
-  Menu,
-  MenuItem,
-  Select,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material'
+import { CardContent, Stack, Typography } from '@mui/material'
+import { LedgerIconButton } from '../components/LedgerControls'
+import { SelectField } from '../components/SelectField'
 import { Button, Card, Field, LargeTitle, Modal, MonthSwitcher, Screen, yen } from '../components/ui'
 import { useStore, type ExpenseDraft } from '../store'
 import { TYPE_EXPENSE, TYPE_INCOME, now, type Expense } from '../types'
 import { groupHistoryDays } from '../entries/history'
-import { registerModalBackHandler } from '../sectionNavigation'
+import './ListScreen.css'
 
 type Filters = {
   query: string
@@ -74,12 +50,8 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
   const [refundTarget, setRefundTarget] = useState<Expense | null>(null)
   const [filters, setFilters] = useState<Filters>(initialFilters)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
-  const [entryMenu, setEntryMenu] = useState<{ id: string; anchor: HTMLElement } | null>(null)
-  const menuExpense = entryMenu ? s.expenses.find((expense) => expense.id === entryMenu.id) : undefined
-  const menuOpen = !!menuExpense
-  useLayoutEffect(() => {
-    if (menuOpen) return registerModalBackHandler(() => setEntryMenu(null))
-  }, [menuOpen])
+  const [entryMenuId, setEntryMenuId] = useState<string | null>(null)
+  const menuExpense = entryMenuId ? s.expenses.find((expense) => expense.id === entryMenuId) : undefined
 
   const categories = useMemo(
     () => [...new Set(s.expenses.map(({ category }) => category).filter(Boolean))]
@@ -117,9 +89,9 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE)
-    setEntryMenu(null)
+    setEntryMenuId(null)
   }, [filters, s.month.year, s.month.month])
-  useEffect(() => { if (!menuExpense) setEntryMenu(null) }, [menuExpense])
+  useEffect(() => { if (!menuExpense) setEntryMenuId(null) }, [menuExpense])
 
   const activeFilterCount = Object.entries(filters)
     .filter(([, value]) => value !== '' && value !== false).length
@@ -143,74 +115,56 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
       <LargeTitle>履歴</LargeTitle>
       <MonthSwitcher year={s.month.year} month={s.month.month} onPrevious={s.prevMonth} onNext={s.nextMonth} sx={{ mb: 2 }} />
       {monthExpenses.length > 0 && <>
-        <TextField
-          fullWidth
+        <IonSearchbar
+          className="history-search"
           value={filters.query}
-          onChange={(event) => setFilters({ ...filters, query: event.target.value })}
+          onIonInput={(event) => setFilters((current) => ({ ...current, query: event.detail.value ?? '' }))}
+          aria-label="明細を検索"
           placeholder="店名・品目・決済方法を検索"
-          slotProps={{
-            input: {
-              startAdornment: <InputAdornment position="start"><SearchRoundedIcon /></InputAdornment>,
-            },
-          }}
         />
-        <Accordion
-          disableGutters
-          elevation={0}
-          sx={{ mt: 1.5, bgcolor: 'action.hover', borderRadius: '14px !important', '&::before': { display: 'none' } }}
-        >
-          <AccordionSummary expandIcon={<FilterListRoundedIcon />}>
-            <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={1} sx={{ width: '100%', pr: 1 }}>
-              <Typography variant="body2" fontWeight={700}>絞り込み{activeFilterCount > 0 && `（${activeFilterCount}件指定）`}</Typography>
-              <Typography variant="caption" color="text.secondary">
-                {remainingCount > 0
-                  ? `${filteredExpenses.length}件中 ${visibleExpenses.length}件表示`
-                  : `${filteredExpenses.length}件表示`}
-              </Typography>
-            </Stack>
-          </AccordionSummary>
-          <AccordionDetails>
-            <Stack spacing={1.5}>
+        <IonAccordionGroup className="history-filters">
+          <IonAccordion value="filters" toggleIcon={filterOutline}>
+            <IonItem slot="header" lines="none" className="history-filter-header">
+              <IonLabel>
+                <strong>絞り込み{activeFilterCount > 0 && `（${activeFilterCount}件指定）`}</strong>
+                <span>
+                  {remainingCount > 0
+                    ? `${filteredExpenses.length}件中 ${visibleExpenses.length}件表示`
+                    : `${filteredExpenses.length}件表示`}
+                </span>
+              </IonLabel>
+            </IonItem>
+            <Stack slot="content" spacing={1.5} sx={{ p: 1.5 }}>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                <FormControl fullWidth>
-                  <InputLabel>種類</InputLabel>
-                  <Select label="種類" value={filters.type} onChange={(event) => setFilters({ ...filters, type: event.target.value })}>
-                    <MenuItem value="">すべて</MenuItem>
-                    <MenuItem value={TYPE_EXPENSE}>支出</MenuItem>
-                    <MenuItem value={TYPE_INCOME}>収入</MenuItem>
-                  </Select>
-                </FormControl>
-                <FormControl fullWidth>
-                  <InputLabel>品目</InputLabel>
-                  <Select label="品目" value={filters.category} onChange={(event) => setFilters({ ...filters, category: event.target.value })}>
-                    <MenuItem value="">すべて</MenuItem>
-                    {categories.map((category) => <MenuItem key={category} value={category}>{category}</MenuItem>)}
-                  </Select>
-                </FormControl>
+                <SelectField label="種類" value={filters.type} onChange={(type) => setFilters({ ...filters, type })}>
+                  <option value="">すべて</option>
+                  <option value={TYPE_EXPENSE}>支出</option>
+                  <option value={TYPE_INCOME}>収入</option>
+                </SelectField>
+                <SelectField label="品目" value={filters.category} onChange={(category) => setFilters({ ...filters, category })}>
+                  <option value="">すべて</option>
+                  {categories.map((category) => <option key={category} value={category}>{category}</option>)}
+                </SelectField>
               </Stack>
-              <FormControl fullWidth>
-                <InputLabel>決済方法</InputLabel>
-                <Select label="決済方法" value={filters.paymentMethodId} onChange={(event) => setFilters({ ...filters, paymentMethodId: event.target.value })}>
-                  <MenuItem value="">すべて</MenuItem>
-                  {s.paymentMethods.map((method) => <MenuItem key={method.id} value={method.id}>{method.name}</MenuItem>)}
-                </Select>
-              </FormControl>
-              <Stack direction="row" spacing={1.5}>
-                <TextField fullWidth label="開始日" type="date" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} slotProps={{ inputLabel: { shrink: true } }} />
-                <TextField fullWidth label="終了日" type="date" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} slotProps={{ inputLabel: { shrink: true } }} />
+              <SelectField label="決済方法" value={filters.paymentMethodId} onChange={(paymentMethodId) => setFilters({ ...filters, paymentMethodId })}>
+                <option value="">すべて</option>
+                {s.paymentMethods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}
+              </SelectField>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                <Field label="開始日" type="date" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
+                <Field label="終了日" type="date" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />
               </Stack>
               <Stack direction="row" spacing={1.5}>
                 <Field onCalculate={(value) => setFilters({ ...filters, minAmount: value })} label="最低金額" type="number" value={filters.minAmount} onChange={(event) => setFilters({ ...filters, minAmount: event.target.value })} />
                 <Field onCalculate={(value) => setFilters({ ...filters, maxAmount: value })} label="最高金額" type="number" value={filters.maxAmount} onChange={(event) => setFilters({ ...filters, maxAmount: event.target.value })} />
               </Stack>
-              <FormControlLabel
-                control={<Checkbox checked={filters.splitOnly} onChange={(event) => setFilters({ ...filters, splitOnly: event.target.checked })} />}
-                label="割り勘がある明細だけ"
-              />
+              <IonCheckbox className="history-split-only" labelPlacement="end" checked={filters.splitOnly} onIonChange={(event) => setFilters({ ...filters, splitOnly: event.detail.checked })}>
+                割り勘がある明細だけ
+              </IonCheckbox>
               {activeFilterCount > 0 && <Button variant="outline" onClick={() => setFilters(initialFilters)}>絞り込みを解除</Button>}
             </Stack>
-          </AccordionDetails>
-        </Accordion>
+          </IonAccordion>
+        </IonAccordionGroup>
       </>}
 
       {monthExpenses.length === 0 ? (
@@ -247,7 +201,7 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
                       {day.hasExpense ? `本人負担（返金前） ${yen(day.expenseTotal)}` : `収入 ${yen(day.incomeTotal)}`}
                     </Typography>
                   </Stack>}
-                  <List disablePadding aria-label={historyDate.format(day.dateMillis)}>
+                  <IonList className="history-list" role="list" aria-label={historyDate.format(day.dateMillis)}>
                     {day.expenses.map((expense) => {
                       const isIncome = expense.type === TYPE_INCOME
                       const split = s.splitSumOf(expense.id)
@@ -260,38 +214,28 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
                       ].filter(Boolean).join(' ・ ')
                       const amount = `${isIncome ? '+' : '-'}${yen(expense.amountYen)}`
                       return (
-                        <Box key={expense.id} component="li" sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          pr: 0.75,
-                          '&:not(:last-child)': { borderBottom: 1, borderColor: 'divider' },
-                        }}>
-                          <ListItemButton
+                        <div key={expense.id} role="listitem" className="history-row">
+                          <IonItem
+                            button
+                            type="button"
+                            lines="none"
+                            className="history-edit"
                             onClick={() => onEdit(draftOf(expense))}
                             aria-label={`${expense.title}を編集、${amount}、${details}`}
-                            sx={{ flex: 1, minWidth: 0, minHeight: 56, pl: 2, pr: 0.75, py: 0.75 }}
                           >
-                            <ListItemText
-                              disableTypography
-                              sx={{ m: 0, minWidth: 0 }}
-                              primary={<Stack direction="row" alignItems="baseline" spacing={1}>
-                                <Typography variant="body2" fontWeight={600} noWrap title={expense.title} sx={{ flex: 1, minWidth: 0 }}>{expense.title}</Typography>
-                                <Typography variant="body2" fontWeight={700} color={isIncome ? 'success.main' : 'text.primary'} sx={{ flexShrink: 0, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{amount}</Typography>
-                              </Stack>}
-                              secondary={<Typography component="div" variant="caption" color="text.secondary" noWrap title={details}>{details}</Typography>}
-                            />
-                          </ListItemButton>
-                          <IconButton
-                            aria-label={`${expense.title}の操作`}
-                            aria-haspopup="menu"
-                            aria-expanded={entryMenu?.id === expense.id}
-                            onClick={(event) => setEntryMenu({ id: expense.id, anchor: event.currentTarget })}
-                            sx={{ width: 44, height: 44, flexShrink: 0 }}
-                          ><MoreVertRoundedIcon /></IconButton>
-                        </Box>
+                            <IonLabel>
+                              <span className="history-row-head">
+                                <span title={expense.title}>{expense.title}</span>
+                                <strong data-income={isIncome}>{amount}</strong>
+                              </span>
+                              <span className="history-row-details" title={details}>{details}</span>
+                            </IonLabel>
+                          </IonItem>
+                          <LedgerIconButton label={`${expense.title}の操作`} icon={ellipsisVertical} onClick={() => setEntryMenuId(expense.id)} />
+                        </div>
                       )
                     })}
-                  </List>
+                  </IonList>
                 </Card>
               ))}
             </Stack>
@@ -308,28 +252,24 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
         </>
       )}
 
-      <Menu
-        anchorEl={entryMenu?.anchor}
-        open={menuOpen}
-        onClose={() => setEntryMenu(null)}
-        slotProps={{ list: { 'aria-label': menuExpense ? `${menuExpense.title}の操作` : '明細の操作' } }}
-      >
-        {menuExpense && menuExpense.type !== TYPE_INCOME && (
-          <MenuItem onClick={() => { setEntryMenu(null); setRefundTarget(menuExpense) }}>
-            <ListItemIcon><UndoRoundedIcon fontSize="small" /></ListItemIcon>返金を記録
-          </MenuItem>
-        )}
-        {menuExpense && (
-          <MenuItem onClick={() => { setEntryMenu(null); onDuplicate(draftOf(menuExpense, true)) }}>
-            <ListItemIcon><ContentCopyRoundedIcon fontSize="small" /></ListItemIcon>複製
-          </MenuItem>
-        )}
-        {menuExpense && (
-          <MenuItem aria-label={`${menuExpense.title}を削除`} onClick={() => { setEntryMenu(null); setPendingDelete(menuExpense) }} sx={{ color: 'error.main' }}>
-            <ListItemIcon sx={{ color: 'inherit' }}><DeleteOutlineRoundedIcon fontSize="small" /></ListItemIcon>削除
-          </MenuItem>
-        )}
-      </Menu>
+      {menuExpense && <Modal title={`${menuExpense.title}の操作`} onClose={() => setEntryMenuId(null)}>
+        <IonList className="history-list">
+          {menuExpense.type !== TYPE_INCOME && (
+            <IonItem button type="button" lines="full" onClick={() => { setEntryMenuId(null); setRefundTarget(menuExpense) }}>
+              <IonIcon slot="start" icon={returnUpBackOutline} aria-hidden="true" />
+              <IonLabel>返金を記録</IonLabel>
+            </IonItem>
+          )}
+          <IonItem button type="button" lines="full" onClick={() => { setEntryMenuId(null); onDuplicate(draftOf(menuExpense, true)) }}>
+            <IonIcon slot="start" icon={copyOutline} aria-hidden="true" />
+            <IonLabel>複製</IonLabel>
+          </IonItem>
+          <IonItem button type="button" lines="none" className="history-delete" aria-label={`${menuExpense.title}を削除`} onClick={() => { setEntryMenuId(null); setPendingDelete(menuExpense) }}>
+            <IonIcon slot="start" icon={trashOutline} aria-hidden="true" />
+            <IonLabel>削除</IonLabel>
+          </IonItem>
+        </IonList>
+      </Modal>}
       <RefundHistory />
       {refundTarget && <RefundModal expense={refundTarget} onClose={() => setRefundTarget(null)} />}
       {pendingDelete && (

@@ -62,6 +62,7 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
       .querySelector('#theme-color')
       ?.setAttribute('content', background)
     document.documentElement.style.colorScheme = resolvedMode
+    document.documentElement.dataset.theme = resolvedMode
     document.documentElement.style.backgroundColor = background
     document.body.style.backgroundColor = background
     if (isAndroidNative()) void nativeNotificationCommand('appearance', { dark: isDark }).catch(() => { /* Older shells keep a safe dark fallback. */ })

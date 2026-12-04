@@ -1,0 +1,119 @@
+.history-search {
+  --background: var(--kakeibo-surface);
+  --color: var(--kakeibo-text);
+  --icon-color: var(--kakeibo-muted);
+  --placeholder-color: var(--kakeibo-muted);
+  --border-radius: 0.625rem;
+  --box-shadow: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: 0.625rem;
+}
+
+.history-search .searchbar-input {
+  min-height: 44px;
+  font-size: max(1rem, 16px);
+}
+
+.history-filters {
+  margin-top: 0.625rem;
+  overflow: hidden;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: 0.625rem;
+  background: var(--kakeibo-surface);
+}
+
+.history-filters ion-accordion,
+.history-filter-header,
+.history-edit,
+.history-list {
+  --background: var(--kakeibo-surface);
+  color: var(--kakeibo-text);
+}
+
+.history-filter-header ion-label {
+  display: flex;
+  gap: 0.375rem 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.history-filter-header ion-label span {
+  color: var(--kakeibo-muted);
+  font-size: 0.8125rem;
+}
+
+.history-filters .ledger-select-field {
+  flex: 1 1 0;
+}
+
+.history-split-only {
+  min-height: 44px;
+}
+
+.history-list {
+  padding: 0;
+}
+
+.history-row {
+  display: flex;
+  align-items: center;
+  padding-inline-end: 0.375rem;
+}
+
+.history-row + .history-row {
+  border-top: 1px solid var(--kakeibo-border);
+}
+
+.history-edit {
+  --color: var(--kakeibo-text);
+  --inner-padding-end: 0.375rem;
+  --min-height: 3.5rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.history-row-head {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.history-row-head span,
+.history-row-details {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.history-row-head strong {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-row-head [data-income='true'] {
+  color: #237b36;
+}
+
+[data-theme='dark'] .history-row-head [data-income='true'] {
+  color: #75ce91;
+}
+
+.history-row-details {
+  display: block;
+  color: var(--kakeibo-muted);
+  font-size: 0.8125rem;
+}
+
+.history-delete {
+  --color: var(--ion-color-danger);
+}
+
+.history-list ion-item ion-icon {
+  color: inherit;
+}

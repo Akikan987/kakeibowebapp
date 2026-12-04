@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Button, CircularProgress, Container, Stack, Typography } from '@mui/material'
+import { IonButton, IonCard, IonCardContent, IonSpinner } from '@ionic/react'
+import { Stack, Typography } from '@mui/material'
 import { apiSocialCancel, apiSocialComplete, type MfaChallenge } from '../api'
+import { AuthNotice } from '../components/AuthUi'
 import { MfaChallengeForm } from '../components/MfaChallengeForm'
 import { socialError } from '../components/SocialLogin'
 import { useStore } from '../store'
@@ -25,14 +27,21 @@ export function SocialCallbackScreen({ failed, onDone }: { failed: boolean; onDo
   }, [failed, onDone, s])
   const cancel = () => { void apiSocialCancel().catch(() => undefined).finally(() => onDone()) }
   if (signup) return <AuthScreen socialSignup onCancel={cancel} />
-  if (mfa) return <Container maxWidth="xs" sx={{ py: 4 }}>
-    <MfaChallengeForm challenge={mfa} onCancel={cancel} onAuthenticated={async (account) => {
-      await s.acceptSocialAccount(account)
-      onDone()
-    }} />
-  </Container>
-  return <Container maxWidth="xs" sx={{ py: 8 }}><Stack spacing={3} alignItems="center">
-    <Typography variant="h6">外部サービスでログイン</Typography>
-    {error ? <><Alert severity="error">{error}</Alert><Button variant="outlined" onClick={cancel}>戻ってやり直す</Button></> : <><CircularProgress /><Typography role="status">認証を確認しています…</Typography></>}
-  </Stack></Container>
+  return <main className="auth-page">
+    <IonCard className="auth-card"><IonCardContent>
+      {mfa ? <MfaChallengeForm challenge={mfa} onCancel={cancel} onAuthenticated={async (account) => {
+        await s.acceptSocialAccount(account)
+        onDone()
+      }} /> : <Stack spacing={2} alignItems="center">
+        <Typography component="h1" variant="h6">外部サービスでログイン</Typography>
+        {error ? <>
+          <AuthNotice kind="danger">{error}</AuthNotice>
+          <IonButton className="auth-button" fill="outline" onClick={cancel}>戻ってやり直す</IonButton>
+        </> : <Stack spacing={1} alignItems="center" role="status">
+          <IonSpinner aria-hidden="true" />
+          <Typography>認証を確認しています…</Typography>
+        </Stack>}
+      </Stack>}
+    </IonCardContent></IonCard>
+  </main>
 }

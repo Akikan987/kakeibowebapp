@@ -1,0 +1,19 @@
+.integration-confirmation {
+  --padding-start: 0;
+  min-height: 44px;
+  width: 100%;
+  font-size: 0.9375rem;
+}
+
+.integration-confirmation::part(label) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.integration-message-input {
+  --background: var(--kakeibo-surface);
+  --border-color: var(--kakeibo-border);
+  --border-radius: 12px;
+  --highlight-color-focused: var(--ion-color-primary);
+  font-size: max(1rem, 16px);
+}

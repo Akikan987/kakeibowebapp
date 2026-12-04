@@ -1,0 +1,144 @@
+.payment-icon-button {
+  --padding-start: 0;
+  --padding-end: 0;
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+}
+
+.payment-accordion {
+  overflow: hidden;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: 12px;
+  background: var(--kakeibo-surface);
+}
+
+.payment-summary-label {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.payment-calendar-day {
+  --padding-start: 2px;
+  --padding-end: 2px;
+  --border-radius: 8px;
+  --box-shadow: none;
+  min-width: 0;
+  min-height: 54px;
+  margin: 1px;
+}
+
+.payment-calendar-day[aria-pressed="false"] { --color: var(--kakeibo-text); }
+.payment-calendar-day[aria-pressed="false"][data-weekday="0"] { --color: var(--ion-color-danger); }
+.payment-calendar-day[aria-pressed="false"][data-weekday="6"] { --color: var(--ion-color-primary); }
+.payment-calendar-day[aria-current="date"]::part(native) { box-shadow: inset 0 0 0 1px var(--ion-color-primary); }
+.payment-calendar-day[aria-current="date"][aria-pressed="true"]::part(native) { box-shadow: inset 0 0 0 1px var(--ion-color-primary-contrast); }
+
+.payment-calendar-day-content {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  width: 100%;
+  line-height: 1.1;
+}
+
+.payment-calendar-amount {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.625rem;
+}
+
+.payment-calendar-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.payment-network > label,
+.payment-network-help {
+  display: block;
+  margin: 4px 0;
+  color: var(--kakeibo-muted);
+  font-size: 0.8125rem;
+}
+
+.payment-network-input {
+  --padding-start: 10px;
+  --inner-padding-end: 8px;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: 12px;
+}
+
+.payment-network-input:focus-within {
+  border-color: var(--ion-color-primary);
+}
+
+.payment-network-entry {
+  min-width: 0;
+  width: 100%;
+}
+
+.payment-network-tags,
+.payment-network-controls {
+  display: flex;
+  align-items: center;
+}
+
+.payment-network-tags {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.payment-network-tags ion-chip {
+  max-width: 100%;
+  min-height: 32px;
+  height: auto;
+  margin: 4px 0 0;
+}
+
+.payment-network button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 40px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.payment-network-controls input {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  font: inherit;
+  font-size: max(1rem, 16px);
+}
+
+.payment-network-options {
+  max-height: min(220px, 33dvh);
+  margin: 4px 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: 12px;
+}
+
+.payment-network-options li {
+  cursor: pointer;
+}
+
+.payment-network-options li.Mui-focused ion-item {
+  --background: rgba(var(--ion-color-primary-rgb), 0.12);
+}

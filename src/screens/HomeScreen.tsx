@@ -1,5 +1,4 @@
-import { Avatar } from '@mui/material'
-import { IonButton, IonCard, IonIcon, IonItem, IonLabel, IonList } from '@ionic/react'
+import { IonAvatar, IonButton, IonCard, IonIcon, IonItem, IonLabel, IonList } from '@ionic/react'
 import { chevronBack, chevronForward, personOutline, receiptOutline, walletOutline } from 'ionicons/icons'
 import { CategoryChart, DailyChart } from '../components/Charts'
 import { yen } from '../components/ui'
@@ -107,9 +106,9 @@ export function HomeScreen({ onAddExpense }: { onAddExpense: () => void }) {
 
       {s.account && (
         <div className="ledger-home__greeting">
-          <Avatar src={s.account.avatarDataUrl || undefined} alt="" className="ledger-home__avatar">
-            <IonIcon icon={personOutline} aria-hidden="true" />
-          </Avatar>
+          <IonAvatar className="ledger-home__avatar" aria-hidden="true">
+            {s.account.avatarDataUrl ? <img src={s.account.avatarDataUrl} alt="" /> : <IonIcon icon={personOutline} />}
+          </IonAvatar>
           <span>こんにちは、{s.account.nickname}さん</span>
         </div>
       )}

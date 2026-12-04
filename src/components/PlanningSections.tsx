@@ -1,21 +1,9 @@
 import { useRef, useState } from 'react'
-import AddRoundedIcon from '@mui/icons-material/AddRounded'
-import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
-import EditRoundedIcon from '@mui/icons-material/EditRounded'
-import {
-  Box,
-  Checkbox,
-  FormControl,
-  FormControlLabel,
-  FormHelperText,
-  IconButton,
-  InputLabel,
-  LinearProgress,
-  MenuItem,
-  Select,
-  Stack,
-  Typography,
-} from '@mui/material'
+import { IonIcon, IonProgressBar, IonSegment, IonSegmentButton, IonToggle } from '@ionic/react'
+import { add, createOutline, trashOutline } from 'ionicons/icons'
+import { Box, Stack, Typography } from '@mui/material'
+import { LedgerIconButton } from './LedgerControls'
+import { SelectField } from './SelectField'
 import { Button, Card, Divider, Field, Modal, SectionHeader, yen } from './ui'
 import { useYenField } from './useYenField'
 import { DEFAULT_CASH_METHOD_ID } from '../db'
@@ -79,21 +67,21 @@ export function PlanningSections() {
             >
               {registered ? '登録済み' : '登録'}
             </Button>
-            <IconButton aria-label={`${template.title}を編集`} onClick={() => setTemplateDraft(editTemplate(template))}><EditRoundedIcon /></IconButton>
-            <IconButton aria-label={`${template.title}を削除`} onClick={() => setPendingTemplateDelete(template)}><DeleteOutlineRoundedIcon /></IconButton>
+            <LedgerIconButton label={`${template.title}を編集`} icon={createOutline} onClick={() => setTemplateDraft(editTemplate(template))} />
+            <LedgerIconButton label={`${template.title}を削除`} icon={trashOutline} color="danger" onClick={() => setPendingTemplateDelete(template)} />
             </Stack>
           </Stack>
         </Box>
       })}
     </Card>
-    <Button variant="outline" startIcon={<AddRoundedIcon />} sx={{ mt: 1.5 }} onClick={() => setTemplateDraft(emptyTemplate())}>定期項目を追加</Button>
+    <Button variant="outline" startIcon={<IonIcon icon={add} aria-hidden="true" />} sx={{ mt: 1.5 }} onClick={() => setTemplateDraft(emptyTemplate())}>定期項目を追加</Button>
 
     <SectionHeader>{s.month.month}月の予算</SectionHeader>
     <Card>
       <BudgetRow label="月全体" budget={overall} spent={s.summary.expenseTotal} onEdit={() => setBudgetDraft({ category: '', amountYen: String(overall?.amountYen ?? '') })} onDelete={setPendingBudgetDelete} />
       {monthBudgets.filter((budget) => budget.category).map((budget) => <Box key={budget.id}><Divider /><BudgetRow label={budget.category} budget={budget} spent={s.summary.categoryTotals.find((item) => item.name === budget.category)?.total ?? 0} onEdit={() => setBudgetDraft({ category: budget.category, amountYen: String(budget.amountYen) })} onDelete={setPendingBudgetDelete} /></Box>)}
     </Card>
-    <Button variant="outline" startIcon={<AddRoundedIcon />} sx={{ mt: 1.5 }} onClick={() => setBudgetDraft({ category: '', amountYen: '' })}>予算を設定</Button>
+    <Button variant="outline" startIcon={<IonIcon icon={add} aria-hidden="true" />} sx={{ mt: 1.5 }} onClick={() => setBudgetDraft({ category: '', amountYen: '' })}>予算を設定</Button>
 
     {templateDraft && <RecurringModal draft={templateDraft} onChange={setTemplateDraft} onClose={() => setTemplateDraft(null)} onSave={async () => { if (await s.saveRecurringTemplate(templateDraft)) setTemplateDraft(null) }} />}
     {budgetDraft && <BudgetModal
@@ -112,11 +100,20 @@ export function PlanningSections() {
 
 function BudgetRow({ label, budget, spent, onEdit, onDelete }: { label: string; budget?: Budget; spent: number; onEdit: () => void; onDelete: (budget: Budget) => void }) {
   const remaining = (budget?.amountYen ?? 0) - spent
-  const progress = budget ? Math.min(100, (spent / budget.amountYen) * 100) : 0
+  const progress = budget && budget.amountYen > 0 ? Math.max(0, Math.min(1, spent / budget.amountYen)) : 0
   return <Box sx={{ p: 3 }}>
     <Typography fontWeight={600}>{label}</Typography>
-    {budget ? <><Typography variant="h6" color={remaining >= 0 ? 'text.primary' : 'error.main'} sx={{ mt: 1 }}>{remaining >= 0 ? `残り ${yen(remaining)}` : `${yen(-remaining)} 超過`}</Typography><Typography variant="body2" color="text.secondary">使用 {yen(spent)} / 予算 {yen(budget.amountYen)}</Typography><LinearProgress variant="determinate" value={progress} color={remaining >= 0 ? 'primary' : 'error'} sx={{ mt: 2, height: 6, borderRadius: '3px' }} /></> : <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>未設定 ・ 支出 {yen(spent)}</Typography>}
-    <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1 }}><IconButton aria-label={`${label}の予算を設定`} onClick={onEdit}><EditRoundedIcon fontSize="small" /></IconButton>{budget && <IconButton aria-label={`${label}の予算を削除`} onClick={() => onDelete(budget)}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton>}</Stack>
+    {budget ? <>
+      <Typography variant="h6" color={remaining >= 0 ? 'text.primary' : 'error.main'} sx={{ mt: 1 }}>{remaining >= 0 ? `残り ${yen(remaining)}` : `${yen(-remaining)} 超過`}</Typography>
+      <Typography variant="body2" color="text.secondary">使用 {yen(spent)} / 予算 {yen(budget.amountYen)}</Typography>
+      <Box sx={{ mt: 2, '& ion-progress-bar': { height: 6, borderRadius: '3px' } }}>
+        <IonProgressBar value={progress} color={remaining >= 0 ? 'primary' : 'danger'} aria-label={`${label}の予算の使用率`} />
+      </Box>
+    </> : <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>未設定 ・ 支出 {yen(spent)}</Typography>}
+    <Stack direction="row" justifyContent="flex-end" sx={{ mt: 1 }}>
+      <LedgerIconButton label={`${label}の予算を設定`} icon={createOutline} onClick={onEdit} />
+      {budget && <LedgerIconButton label={`${label}の予算を削除`} icon={trashOutline} color="danger" onClick={() => onDelete(budget)} />}
+    </Stack>
   </Box>
 }
 
@@ -131,13 +128,10 @@ function BudgetModal({ month, draft, onChange, onClose, onSave }: {
   const amountField = useYenField(draft.amountYen, (amountYen) => onChange({ ...draft, amountYen }))
   return <Modal title={`${month}月の予算を設定`} onClose={onClose}>
     <Stack spacing={2}>
-      <FormControl fullWidth>
-        <InputLabel id="budget-category-label" shrink>対象</InputLabel>
-        <Select id="budget-category" labelId="budget-category-label" displayEmpty label="対象" value={draft.category} onChange={(event) => onChange({ ...draft, category: event.target.value })}>
-          <MenuItem value="">月全体</MenuItem>
-          {[...new Set([...s.categories.map((category) => category.name), draft.category])].filter(Boolean).map((name) => <MenuItem key={name} value={name}>{name}</MenuItem>)}
-        </Select>
-      </FormControl>
+      <SelectField label="対象" value={draft.category} onChange={(category) => onChange({ ...draft, category })}>
+        <option value="">月全体</option>
+        {[...new Set([...s.categories.map((category) => category.name), draft.category])].filter(Boolean).map((name) => <option key={name} value={name}>{name}</option>)}
+      </SelectField>
       <Field label="予算額（円）" {...amountField.field} />
       <Stack direction="row" spacing={1.5}>
         <Button variant="outline" onClick={onClose}>キャンセル</Button>
@@ -153,8 +147,7 @@ function BudgetModal({ month, draft, onChange, onClose, onSave }: {
 function RecurringModal({ draft, onChange, onClose, onSave }: { draft: RecurringTemplateDraft; onChange: (draft: RecurringTemplateDraft) => void; onClose: () => void; onSave: () => Promise<void> }) {
   const s = useStore()
   const [categoryError, setCategoryError] = useState(false)
-  const categoryControlRef = useRef<HTMLDivElement>(null)
-  const categoryInputRef = useRef<{ focus: () => void }>(null)
+  const categoryInputRef = useRef<HTMLSelectElement>(null)
   const categoryNames = listCategoryNames(s.categories, draft.type, draft.category)
   const patch = (value: Partial<RecurringTemplateDraft>) => onChange({ ...draft, ...value })
   const amountField = useYenField(draft.amountYen, (amountYen) => patch({ amountYen }))
@@ -162,7 +155,7 @@ function RecurringModal({ draft, onChange, onClose, onSave }: { draft: Recurring
     if (amountField.validate() === undefined) return
     setCategoryError(!draft.category)
     if (!draft.category) {
-      categoryControlRef.current?.scrollIntoView({ block: 'center' })
+      categoryInputRef.current?.scrollIntoView({ block: 'center' })
       categoryInputRef.current?.focus()
       return
     }
@@ -173,33 +166,38 @@ function RecurringModal({ draft, onChange, onClose, onSave }: { draft: Recurring
   }
   return <Modal title={draft.editingId ? '定期項目を編集' : '定期項目を追加'} onClose={onClose}>
     <Stack spacing={2}>
-      <Stack direction="row" spacing={1}>
-        <Button variant={draft.type === TYPE_EXPENSE ? 'primary' : 'outline'} onClick={() => changeType(TYPE_EXPENSE)}>支出</Button>
-        <Button variant={draft.type === TYPE_INCOME ? 'primary' : 'outline'} onClick={() => changeType(TYPE_INCOME)}>収入</Button>
-      </Stack>
+      <IonSegment value={draft.type} aria-label="定期項目の種類" onIonChange={(event) => {
+        const { value } = event.detail
+        if (value === TYPE_EXPENSE || value === TYPE_INCOME) changeType(value)
+      }}>
+        <IonSegmentButton value={TYPE_EXPENSE}>支出</IonSegmentButton>
+        <IonSegmentButton value={TYPE_INCOME}>収入</IonSegmentButton>
+      </IonSegment>
       <Field label="名前" value={draft.title} onChange={(event) => patch({ title: event.target.value })} placeholder="例: 家賃" />
       <Field label="金額（円）" {...amountField.field} />
-      <FormControl fullWidth>
-        <InputLabel>毎月の登録日</InputLabel>
-        <Select label="毎月の登録日" value={draft.dayOfMonth} onChange={(event) => patch({ dayOfMonth: Number(event.target.value) })}>
-          {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => <MenuItem key={day} value={day}>{day}日</MenuItem>)}
-        </Select>
-      </FormControl>
-      <FormControl ref={categoryControlRef} fullWidth required error={categoryError && !draft.category}>
-        <InputLabel id="recurring-category-label" shrink>品目</InputLabel>
-        <Select id="recurring-category" labelId="recurring-category-label" inputRef={categoryInputRef} displayEmpty label="品目" value={draft.category} onChange={(event) => patch({ category: event.target.value })}>
-          <MenuItem value="" disabled>未選択</MenuItem>
-          {categoryNames.map((name) => <MenuItem key={name} value={name}>{name}</MenuItem>)}
-        </Select>
-        {categoryError && !draft.category && <FormHelperText>品目を選んでください</FormHelperText>}
-      </FormControl>
-      {draft.type === TYPE_EXPENSE && <FormControl fullWidth>
-        <InputLabel>決済方法</InputLabel>
-        <Select label="決済方法" value={draft.paymentMethodId} onChange={(event) => patch({ paymentMethodId: event.target.value })}>
-          {s.paymentMethods.map((method) => <MenuItem key={method.id} value={method.id}>{method.name}</MenuItem>)}
-        </Select>
-      </FormControl>}
-      <FormControlLabel control={<Checkbox checked={draft.active} onChange={(event) => patch({ active: event.target.checked })} />} label="毎月の候補に表示する" />
+      <SelectField label="毎月の登録日" value={draft.dayOfMonth} onChange={(day) => patch({ dayOfMonth: Number(day) })}>
+        {Array.from({ length: 31 }, (_, index) => index + 1).map((day) => <option key={day} value={day}>{day}日</option>)}
+      </SelectField>
+      <Box>
+        <SelectField
+          selectRef={categoryInputRef}
+          label="品目"
+          required
+          aria-invalid={categoryError && !draft.category}
+          aria-describedby={categoryError && !draft.category ? 'recurring-category-error' : undefined}
+          value={draft.category}
+          onChange={(category) => patch({ category })}
+        >
+          <option value="" disabled>未選択</option>
+          {categoryNames.map((name) => <option key={name} value={name}>{name}</option>)}
+        </SelectField>
+        {categoryError && !draft.category && <Typography id="recurring-category-error" role="alert" color="error.main" variant="caption">品目を選んでください</Typography>}
+      </Box>
+      {draft.type === TYPE_EXPENSE && <SelectField label="決済方法" value={draft.paymentMethodId} onChange={(paymentMethodId) => patch({ paymentMethodId })}>
+        {!s.paymentMethods.some((method) => method.id === draft.paymentMethodId) && <option value={draft.paymentMethodId} disabled>未設定</option>}
+        {s.paymentMethods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}
+      </SelectField>}
+      <IonToggle checked={draft.active} labelPlacement="start" onIonChange={(event) => patch({ active: event.detail.checked })}>毎月の候補に表示する</IonToggle>
       <Typography variant="caption" color="text.secondary">自動では明細を作らず、予算画面で「登録」を押した月だけ追加します。</Typography>
       <Stack direction="row" spacing={1.5}>
         <Button variant="outline" onClick={onClose}>キャンセル</Button>

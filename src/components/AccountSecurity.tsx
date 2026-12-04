@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Alert, Box, Button, CardContent, CircularProgress, Stack, TextField, Typography } from '@mui/material'
+import { IonButton, IonCard, IonCardContent, IonSpinner } from '@ionic/react'
+import { Box, Stack, Typography } from '@mui/material'
 import {
   apiDisableTotp,
   apiEnableTotp,
@@ -11,7 +12,8 @@ import {
   type SecurityStatus,
 } from '../api'
 import { createPasskey, passkeyError, passkeysSupported } from '../passkeys'
-import { Card, Modal, SectionHeader } from './ui'
+import { AuthInput, AuthNotice, sixDigitCode } from './AuthUi'
+import { Modal, SectionHeader } from './ui'
 
 type Passkey = SecurityStatus['passkeys'][number]
 type Action =
@@ -123,16 +125,16 @@ export function AccountSecurity({ token }: { token: string }) {
   }
 
   if (loadError && !status) return <Stack spacing={2}>
-    <Alert severity="error">{loadError}</Alert>
-    <Button variant="outlined" onClick={loadStatus}>もう一度読み込む</Button>
+    <AuthNotice kind="danger">{loadError}</AuthNotice>
+    <IonButton className="auth-button" fill="outline" expand="block" onClick={loadStatus}>もう一度読み込む</IonButton>
   </Stack>
 
-  if (!status) return <CircularProgress size={26} aria-label="セキュリティ設定を読み込み中" />
+  if (!status) return <div role="status" aria-label="セキュリティ設定を読み込み中"><IonSpinner aria-hidden="true" /></div>
 
   return <>
-    {loadError && <Alert severity="error" action={<Button color="inherit" onClick={loadStatus}>再読み込み</Button>}>{loadError}</Alert>}
+    {loadError && <AuthNotice kind="danger" action={<IonButton className="auth-button" fill="clear" onClick={loadStatus}>再読み込み</IonButton>}>{loadError}</AuthNotice>}
     <SectionHeader>パスキー</SectionHeader>
-    <Card><CardContent><Stack spacing={1.5}>
+    <IonCard className="auth-card"><IonCardContent><Stack spacing={1.5}>
       <Typography variant="body2">指紋・顔認証や端末のロック解除でログインできます。</Typography>
       {status.passkeys.length === 0 && <Typography color="text.secondary" variant="body2">登録済みのパスキーはありません。</Typography>}
       {status.passkeys.map((passkey) => <Stack key={passkey.id} direction="row" spacing={1} alignItems="center" justifyContent="space-between">
@@ -142,57 +144,62 @@ export function AccountSecurity({ token }: { token: string }) {
             {Number.isFinite(passkey.created_at) && new Date(passkey.created_at).toLocaleDateString('ja-JP')}
           </Typography>
         </Box>
-        <Button size="small" color="error" aria-label={`${passkey.name}を削除`} onClick={() => show({ kind: 'remove-passkey', passkey })} sx={{ flexShrink: 0, minHeight: 44 }}>削除</Button>
+        <IonButton className="auth-button" fill="clear" color="danger" aria-label={`${passkey.name}を削除`} onClick={() => show({ kind: 'remove-passkey', passkey })} style={{ flexShrink: 0 }}>削除</IonButton>
       </Stack>)}
-      {supportsPasskeys ? <Button variant="outlined" onClick={() => show({ kind: 'add-passkey' })} sx={{ minHeight: 44 }}>パスキーを追加</Button>
+      {supportsPasskeys ? <IonButton className="auth-button" fill="outline" expand="block" onClick={() => show({ kind: 'add-passkey' })}>パスキーを追加</IonButton>
         : <Typography color="text.secondary" variant="body2">パスキーの追加は、対応するブラウザーで行ってください。</Typography>}
-    </Stack></CardContent></Card>
+    </Stack></IonCardContent></IonCard>
     <SectionHeader>2段階認証</SectionHeader>
-    <Card><CardContent><Stack spacing={1.5}>
+    <IonCard className="auth-card"><IonCardContent><Stack spacing={1.5}>
       <Typography variant="body2">パスワードや外部サービスでログインするとき、認証アプリのコードで本人確認を追加します。</Typography>
       <Typography fontWeight={600}>{status.totp_enabled ? '有効' : '未設定'}</Typography>
       {status.totp_enabled
-        ? <Button color="error" variant="outlined" onClick={() => show({ kind: 'disable-totp' })} sx={{ minHeight: 44 }}>2段階認証を解除</Button>
+        ? <IonButton className="auth-button" color="danger" fill="outline" expand="block" onClick={() => show({ kind: 'disable-totp' })}>2段階認証を解除</IonButton>
         : status.totp_available
-          ? <Button variant="outlined" onClick={() => show({ kind: 'start-totp' })} sx={{ minHeight: 44 }}>認証アプリを設定</Button>
+          ? <IonButton className="auth-button" fill="outline" expand="block" onClick={() => show({ kind: 'start-totp' })}>認証アプリを設定</IonButton>
           : <Typography color="text.secondary" variant="body2">現在、認証アプリを設定できません。</Typography>}
-    </Stack></CardContent></Card>
+    </Stack></IonCardContent></IonCard>
 
-    {action && <Modal title={actionTitles[action.kind]} dismissible={action.kind !== 'recovery'} onClose={() => { if (!submitting.current) show(null) }}>
+    {action && <Modal title={actionTitles[action.kind]} dismissible={action.kind !== 'recovery' && !busy} onClose={() => { if (!submitting.current) show(null) }}>
       {action.kind === 'recovery' ? <Stack spacing={2}>
-        <Alert severity="warning">復旧コードはこの画面で一度だけ表示します。認証アプリが使えないときに備えて、安全な場所に保存してください。各コードは1回だけ使えます。</Alert>
+        <AuthNotice kind="warning">復旧コードはこの画面で一度だけ表示します。認証アプリが使えないときに備えて、安全な場所に保存してください。各コードは1回だけ使えます。</AuthNotice>
         <Box component="ul" sx={{ m: 0, pl: 3, fontFamily: 'monospace', overflowWrap: 'anywhere' }}>
           {action.codes.map((item) => <li key={item}>{item}</li>)}
         </Box>
-        {error && <Alert severity="error">{error}</Alert>}
-        <Button variant="outlined" onClick={() => void copyCodes(action.codes)} sx={{ minHeight: 44 }}>{copied ? 'コピーしました' : '復旧コードをコピー'}</Button>
-          <Button variant="contained" onClick={() => show(null)} sx={{ minHeight: 44 }}>保存を確認して閉じる</Button>
-      </Stack> : <Box component="form" onSubmit={(event) => void submit(event)}>
+        {error && <AuthNotice kind="danger">{error}</AuthNotice>}
+        <IonButton className="auth-button" fill="outline" expand="block" onClick={() => void copyCodes(action.codes)}>{copied ? 'コピーしました' : '復旧コードをコピー'}</IonButton>
+        <IonButton className="auth-button" expand="block" onClick={() => show(null)}>保存を確認して閉じる</IonButton>
+      </Stack> : <form onSubmit={(event) => void submit(event)}>
         <Stack spacing={2}>
           {action.kind === 'remove-passkey' && <Typography>「{action.passkey.name}」を家計簿から削除します。</Typography>}
-          {action.kind === 'add-passkey' && <TextField label="パスキーの名前" value={name} onChange={(event) => setName(event.target.value)} placeholder="例：自分のスマートフォン" disabled={busy} slotProps={{ htmlInput: { maxLength: 60 } }} required />}
-          {needsPassword && <TextField label="現在のパスワード" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} disabled={busy} required />}
+          {action.kind === 'add-passkey' && <AuthInput label="パスキーの名前" name="passkey-name" value={name} onValueChange={setName} placeholder="例：自分のスマートフォン" disabled={busy} maxlength={60} required />}
+          {needsPassword && <AuthInput label="現在のパスワード" name="password" type="password" autocomplete="current-password" value={password} onValueChange={setPassword} disabled={busy} required />}
           {action.kind === 'verify-totp' && <>
             <Typography variant="body2">認証アプリでQRコードを読み取るか、設定キーを入力してください。</Typography>
             {/^data:image\/(png|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(action.qr) && <Box component="img" src={action.qr} alt="認証アプリにアカウントを追加するQRコード" sx={{ alignSelf: 'center', display: 'block', width: 184, maxWidth: '100%', bgcolor: 'white' }} />}
-            <TextField label="設定キー" value={action.secret} slotProps={{ htmlInput: { readOnly: true, 'aria-label': '設定キー' } }} />
+            <AuthInput label="設定キー" value={action.secret} readonly />
           </>}
-          {(needsTotpCode || needsVerification) && <TextField
+          {(needsTotpCode || needsVerification) && <AuthInput
             label={needsTotpCode ? '6桁の認証コード' : '認証コードまたは復旧コード'}
+            name="code"
             value={code}
-            onChange={(event) => setCode(needsTotpCode ? event.target.value.replace(/\D/g, '').slice(0, 6) : event.target.value)}
-            autoComplete={needsTotpCode ? 'one-time-code' : 'off'}
-            slotProps={{ htmlInput: { inputMode: needsTotpCode ? 'numeric' : 'text', autoCapitalize: 'off', spellCheck: false, maxLength: needsTotpCode ? 6 : 32 } }}
+            onValueChange={setCode}
+            normalizeValue={needsTotpCode ? sixDigitCode : undefined}
+            autocomplete={needsTotpCode ? 'one-time-code' : 'off'}
+            inputmode={needsTotpCode ? 'numeric' : 'text'}
+            autocapitalize="off"
+            spellcheck={false}
+            maxlength={needsTotpCode ? 6 : 32}
             disabled={busy}
             required
           />}
-          {error && <Alert severity="error">{error}</Alert>}
-          <Button type="submit" variant="contained" disabled={busy || !valid} sx={{ minHeight: 44 }}>
+          {error && <AuthNotice kind="danger">{error}</AuthNotice>}
+          <IonButton className="auth-button" type="submit" expand="block" disabled={busy || !valid}>
             {busy ? '処理中…' : action.kind === 'verify-totp' ? '有効にする' : action.kind === 'start-totp' ? '次へ' : actionTitles[action.kind]}
-          </Button>
-          <Button disabled={busy} onClick={() => show(null)} sx={{ minHeight: 44 }}>キャンセル</Button>
+          </IonButton>
+          <IonButton className="auth-button" type="button" fill="clear" disabled={busy} onClick={() => show(null)}>キャンセル</IonButton>
         </Stack>
-      </Box>}
+      </form>}
     </Modal>}
   </>
 }

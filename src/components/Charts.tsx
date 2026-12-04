@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Box, IconButton, Stack, Typography, useTheme } from '@mui/material'
-import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded'
-import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded'
+import { Box, Stack, Typography, useTheme } from '@mui/material'
+import { IonButton, IonIcon } from '@ionic/react'
+import { chevronBack, chevronForward } from 'ionicons/icons'
 import { yen } from './ui'
 
 const COLORS = ['#3B82D0', '#65A57A', '#DDA052', '#D76D72', '#9A82BD', '#55A5AD']
@@ -213,12 +213,12 @@ export function DailyChart({
       )}
       {selected !== null ? (
         <Stack direction="row" justifyContent="space-between" alignItems="center">
-          <IconButton aria-label="前の日" disabled={selected === 1} onClick={() => setSelected(selected - 1)} sx={{ width: 44, height: 44 }}><ChevronLeftRoundedIcon /></IconButton>
+          <IonButton className="ledger-chart-arrow" fill="clear" aria-label="前の日" disabled={selected === 1} onClick={() => setSelected(selected - 1)}><IonIcon slot="icon-only" icon={chevronBack} aria-hidden="true" /></IonButton>
           <Typography variant="body2" fontWeight={700} aria-live="polite">
             {selected}日 {yen(data.get(selected) ?? 0)}
             {(data.get(selected) ?? 0) === 0 && '（支出なし）'}
           </Typography>
-          <IconButton aria-label="次の日" disabled={selected === daysInMonth} onClick={() => setSelected(selected + 1)} sx={{ width: 44, height: 44 }}><ChevronRightRoundedIcon /></IconButton>
+          <IonButton className="ledger-chart-arrow" fill="clear" aria-label="次の日" disabled={selected === daysInMonth} onClick={() => setSelected(selected + 1)}><IonIcon slot="icon-only" icon={chevronForward} aria-hidden="true" /></IonButton>
         </Stack>
       ) : (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>

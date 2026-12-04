@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Box, CardContent, Chip, MenuItem, Stack, TextField, Typography } from '@mui/material'
-import { Button, Card, Modal, SectionHeader, yen } from './ui'
+import { IonChip, IonTextarea } from '@ionic/react'
+import { Box, CardContent, Stack, Typography } from '@mui/material'
+import { Button, Notice, Card, Field, Modal, SectionHeader, yen } from './ui'
+import { SelectField } from './SelectField'
 import { parseSmbcMessage, matchSmbcPayment, type FinancialMessageCandidate, type FinancialMessageInput } from '../imports/smbc'
 import { financialMessageSource } from '../imports/source'
 import { isAndroidNative, nativeNotificationCommand, readNativeNotifications, readNativeNotificationStatus, type NativeNotificationEvent, type NativeNotificationStatus } from '../native/notifications'
 import { emptyDraft, useStore, type ExpenseDraft } from '../store'
 import { TYPE_EXPENSE } from '../types'
+import './IntegrationControls.css'
 
 export function FinancialImport({ onImport }: { onImport: (draft: ExpenseDraft, eventId?: string) => void }) {
   const s = useStore()
@@ -127,14 +130,14 @@ export function FinancialImport({ onImport }: { onImport: (draft: ExpenseDraft, 
     </Stack></CardContent></Card>
     {open && <Modal title="メール・通知から入力" onClose={close}>
       <Stack spacing={2.5}>
-        <Alert severity="info">本文の解析はこの端末で行い、外部AIへ送りません。明細の保存までは家計簿に追加しません。メール送信元の真正性は保証できないため、元の明細も確認してください。</Alert>
+        <Notice tone="info">本文の解析はこの端末で行い、外部AIへ送りません。明細の保存までは家計簿に追加しません。メール送信元の真正性は保証できないため、元の明細も確認してください。</Notice>
         {native && <Box><Stack spacing={1.5}>
           <Typography variant="subtitle2">Androidの通知取り込み</Typography>
           <Typography variant="body2" color="text.secondary">三井住友銀行・Vpassの取引通知のみが対象です。保留通知は端末内で暗号化して最大50件・7日間保存します。Gmailや過去のメールは読みません。取り込んだ記録は現在の家計簿アカウントへ保存されます。</Typography>
           <Stack direction="row" spacing={1} flexWrap="wrap">
-            <Chip size="small" label={status?.enabled ? '収集ON' : '収集OFF'} />
-            <Chip size="small" label={status?.permissionGranted ? '通知アクセス許可済み' : '通知アクセス未許可'} />
-            {status && <Chip size="small" label={`保留 ${status.pendingCount}件`} />}
+            <IonChip>{status?.enabled ? '収集ON' : '収集OFF'}</IonChip>
+            <IonChip>{status?.permissionGranted ? '通知アクセス許可済み' : '通知アクセス未許可'}</IonChip>
+            {status && <IonChip>保留 {status.pendingCount}件</IonChip>}
           </Stack>
           <Button variant="outline" disabled={busy} onClick={() => void runNative('enable')}>説明を確認して収集を有効にする</Button>
           <Button variant="outline" disabled={busy} onClick={() => void runNative('openNotificationSettings')}>Androidの通知アクセス設定を開く</Button>
@@ -157,11 +160,10 @@ export function FinancialImport({ onImport }: { onImport: (draft: ExpenseDraft, 
           </Stack></CardContent></Card>)}
         </Stack></Box>}
         <Typography variant="subtitle2">利用通知メールの本文を貼り付け</Typography>
-        <TextField label="件名" fullWidth value={subject} onChange={(event) => { setSubject(event.target.value.slice(0, 300)); setCandidate(null) }} />
-        <TextField label="差出人アドレス（任意）" fullWidth value={sender} onChange={(event) => { setSender(event.target.value.slice(0, 254)); setCandidate(null) }} helperText="差出人名ではなくメールアドレス。省略した場合も真正性は確認できません。" />
-        <TextField label="メール本文" fullWidth multiline minRows={5} maxRows={12} value={text}
-          slotProps={{ htmlInput: { maxLength: 32_000 } }}
-          onChange={(event) => { setText(event.target.value); setCandidate(null); setEventId(undefined) }}
+        <Field label="件名" value={subject} onChange={(event) => { setSubject(event.target.value.slice(0, 300)); setCandidate(null) }} />
+        <Field label="差出人アドレス（任意）" value={sender} onChange={(event) => { setSender(event.target.value.slice(0, 254)); setCandidate(null) }} helperText="差出人名ではなくメールアドレス。省略した場合も真正性は確認できません。" />
+        <IonTextarea className="integration-message-input" label="メール本文" labelPlacement="stacked" fill="outline" rows={5} value={text} maxlength={32_000}
+          onIonInput={(event) => { setText(event.detail.value ?? ''); setCandidate(null); setEventId(undefined) }}
           helperText="利用日・利用先・利用金額と、Olive／三井住友カードやモードが分かる部分を含めてください。承認番号は不要です。" />
         <input ref={fileRef} type="file" accept=".txt,text/plain" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void loadTextFile(file); event.target.value = '' }} />
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
@@ -174,19 +176,19 @@ export function FinancialImport({ onImport }: { onImport: (draft: ExpenseDraft, 
             <Typography>利用先：{candidate.merchant || '読み取れませんでした'}</Typography>
             <Typography>利用額：{candidate.amountYen === null ? '読み取れませんでした' : yen(candidate.amountYen)}</Typography>
             <Typography>利用日時：{candidate.purchasedAtMillis ? new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'short', timeStyle: 'medium' }).format(candidate.purchasedAtMillis) : '読み取れませんでした'}（日本時間）</Typography>
-            <Chip label={candidate.paymentType === 'debit' ? 'デビットモード' : candidate.paymentType === 'credit' ? 'クレジットモード' : '決済モードを要確認'} sx={{ alignSelf: 'flex-start' }} />
+            <IonChip style={{ alignSelf: 'flex-start' }}>{candidate.paymentType === 'debit' ? 'デビットモード' : candidate.paymentType === 'credit' ? 'クレジットモード' : '決済モードを要確認'}</IonChip>
             {matchNotice && <Typography variant="caption" color="text.secondary">{matchNotice}</Typography>}
-            <TextField select label="記録する決済方法" fullWidth value={methodId} onChange={(event) => setMethodId(event.target.value)}>
-              <MenuItem value="">選択してください</MenuItem>
-              {methods.map((method) => <MenuItem key={method.id} value={method.id}>{method.name}（{method.type === 'debit' ? 'デビット' : 'クレジット'}）</MenuItem>)}
-            </TextField>
-            {!methods.length && <Alert severity="warning">決済タブで対応する種類の決済方法を追加してください。Oliveのデビットはクレジットと分けて登録します。</Alert>}
-            {!ready && <Alert severity="warning">日時・金額・利用先を特定できないため自動反映しません。全文を取り込むか、通常の追加画面から手入力してください。</Alert>}
-          </> : <Alert severity="warning">{candidate.kind === 'bank_notice' ? '銀行の入出金通知は振替やカード引き落としの可能性があるため、支出へ自動変換しません。' : candidate.kind === 'card_bill' ? '請求額のお知らせは個別の支出ではありません。決済タブの請求照合で確認してください。' : '対応する利用通知を確認できませんでした。通常の追加画面から手入力してください。'}</Alert>}
+            <SelectField label="記録する決済方法" value={methodId} onChange={setMethodId}>
+              <option value="">選択してください</option>
+              {methods.map((method) => <option key={method.id} value={method.id}>{method.name}（{method.type === 'debit' ? 'デビット' : 'クレジット'}）</option>)}
+            </SelectField>
+            {!methods.length && <Notice tone="warning">決済タブで対応する種類の決済方法を追加してください。Oliveのデビットはクレジットと分けて登録します。</Notice>}
+            {!ready && <Notice tone="warning">日時・金額・利用先を特定できないため自動反映しません。全文を取り込むか、通常の追加画面から手入力してください。</Notice>}
+          </> : <Notice tone="warning">{candidate.kind === 'bank_notice' ? '銀行の入出金通知は振替やカード引き落としの可能性があるため、支出へ自動変換しません。' : candidate.kind === 'card_bill' ? '請求額のお知らせは個別の支出ではありません。決済タブの請求照合で確認してください。' : '対応する利用通知を確認できませんでした。通常の追加画面から手入力してください。'}</Notice>}
           {candidate.warnings.map((warning, index) => <Typography key={index} variant="caption" color="text.secondary">・{warning}</Typography>)}
           <Button disabled={busy || !ready || !methodId} onClick={() => void continueToEntry()}>入力画面で確認する</Button>
         </Stack>}
-        {error && <Alert severity="error">{error}</Alert>}
+        {error && <Notice tone="error">{error}</Notice>}
       </Stack>
     </Modal>}
   </>

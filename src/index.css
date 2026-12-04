@@ -62,7 +62,7 @@ input[type="number"] {
 }
 
 /* Ionic controls share the ledger theme. Other surfaces keep their own tokens. */
-.kakeibo-app {
+:root {
   --kakeibo-page-bg: #edf1f7;
   --kakeibo-surface: #fff;
   --kakeibo-text: #1d1d1f;
@@ -83,12 +83,9 @@ input[type="number"] {
   --ion-safe-area-bottom: env(safe-area-inset-bottom, 0px);
   --ion-safe-area-left: env(safe-area-inset-left, 0px);
   --ion-safe-area-right: env(safe-area-inset-right, 0px);
-  height: 100dvh;
-  background: var(--kakeibo-page-bg);
-  color: var(--kakeibo-text);
 }
 
-.kakeibo-app[data-theme="dark"] {
+:root[data-theme="dark"] {
   --kakeibo-page-bg: #101418;
   --kakeibo-surface: #1c2026;
   --kakeibo-text: #f5f5f7;
@@ -107,6 +104,12 @@ input[type="number"] {
   --ion-color-danger-contrast-rgb: 54, 20, 20;
   --ion-color-danger-shade: #e07575;
   --ion-color-danger-tint: #ff9191;
+}
+
+.kakeibo-app {
+  height: 100dvh;
+  background: var(--kakeibo-page-bg);
+  color: var(--kakeibo-text);
 }
 
 .kakeibo-header {
@@ -239,4 +242,18 @@ input[type="number"] {
 
 .kakeibo-add ion-fab-button {
   --box-shadow: 0 4px 12px rgba(0, 49, 100, .24);
+}
+
+.kakeibo-loading {
+  padding: 24px clamp(16px, 5vw, 32px);
+}
+
+.kakeibo-loading ion-skeleton-text {
+  height: 56px;
+  margin: 0 0 16px;
+  border-radius: 12px;
+}
+
+.kakeibo-loading ion-skeleton-text:last-child {
+  height: 144px;
 }

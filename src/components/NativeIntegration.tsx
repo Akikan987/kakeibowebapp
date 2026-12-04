@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Button, Checkbox, FormControlLabel, Stack, Typography } from '@mui/material'
+import { IonToggle } from '@ionic/react'
+import { Stack, Typography } from '@mui/material'
+import { Button, Notice } from './ui'
 import { App as NativeApp } from '@capacitor/app'
 import { Browser } from '@capacitor/browser'
 import { LocalNotifications } from '@capacitor/local-notifications'
@@ -10,6 +12,7 @@ import { completeNativeLogin, nativeReturnId, openAccountInBrowser } from '../na
 import { widgetSnapshot } from '../native/widget'
 import type { Account } from '../types'
 import { clearNativeExports } from '../native/files'
+import './IntegrationControls.css'
 
 const REMINDER_ID = 41001
 export const reminderKey = (owner: string) => `kakeibo:native-reminder:${owner}`
@@ -83,7 +86,7 @@ export function NativeIntegration() {
     const listener = LocalNotifications.addListener('localNotificationActionPerformed', () => window.dispatchEvent(new CustomEvent('kakeibo:native-shortcut', { detail: 'withdrawals' })))
     return () => { window.removeEventListener('kakeibo:native-settings', refresh); window.removeEventListener('online', refresh); window.removeEventListener('offline', refresh); void listener.then((h) => h.remove()) }
   }, [])
-  return error ? <Alert severity="warning" onClose={() => setError('')}>{error}</Alert> : null
+  return error ? <Notice tone="warning" onClose={() => setError('')}>{error}</Notice> : null
 }
 
 export function NativeSettings() {
@@ -101,23 +104,31 @@ export function NativeSettings() {
   return <Stack spacing={1.5} sx={{ my: 3 }}>
     <Typography variant="h6">端末のウィジェット・通知</Typography>
     <Typography variant="body2">ホーム画面に「家計簿 Native」の支払予定ウィジェットを追加できます。見込み額を含み、アプリで最後に確認・同期した内容を表示します。</Typography>
-    <FormControlLabel label="ウィジェットに金額を表示する（初期OFF）" control={<Checkbox checked={showAmounts} disabled={!s.account} onChange={(_, checked) => void run(async () => { await KakeiboDevice.setWidgetPrivacy({ showAmounts: checked }); setShowAmounts(checked) })} />} />
+    <IonToggle className="integration-confirmation" checked={showAmounts} disabled={!s.account} onIonChange={(event) => {
+      const { checked } = event.detail
+      event.target.checked = showAmounts
+      void run(async () => { await KakeiboDevice.setWidgetPrivacy({ showAmounts: checked }); setShowAmounts(checked) })
+    }}>ウィジェットに金額を表示する（初期OFF）</IonToggle>
     <Typography variant="caption">共有画面・ランチャーが表示を保持する可能性があります。金額を秘密にしたい場合はOFFのままお使いください。ロック中は金額を隠します。</Typography>
-    <FormControlLabel label="次の引き落とし日の朝9時に端末へ通知する" control={<Checkbox checked={reminder} disabled={!s.account} onChange={(_, checked) => void run(async () => {
-      if (!s.account) return
-      if (checked && (await LocalNotifications.requestPermissions()).display !== 'granted') { setMessage('通知は許可されていません。OS設定から許可できます。'); return }
-      localStorage.setItem(reminderKey(s.account.uid), checked ? '1' : '0'); setReminder(checked)
-      if (!checked) await LocalNotifications.cancel({ notifications: [{ id: REMINDER_ID }] })
-      window.dispatchEvent(new Event('kakeibo:native-settings'))
-      setMessage('設定を保存しました。支払予定はアプリ再表示・同期時に通知へ反映します。')
-    })} />} />
+    <IonToggle className="integration-confirmation" checked={reminder} disabled={!s.account} onIonChange={(event) => {
+      const { checked } = event.detail
+      event.target.checked = reminder
+      void run(async () => {
+        if (!s.account) return
+        if (checked && (await LocalNotifications.requestPermissions()).display !== 'granted') { setMessage('通知は許可されていません。OS設定から許可できます。'); return }
+        localStorage.setItem(reminderKey(s.account.uid), checked ? '1' : '0'); setReminder(checked)
+        if (!checked) await LocalNotifications.cancel({ notifications: [{ id: REMINDER_ID }] })
+        window.dispatchEvent(new Event('kakeibo:native-settings'))
+        setMessage('設定を保存しました。支払予定はアプリ再表示・同期時に通知へ反映します。')
+      })
+    }}>次の引き落とし日の朝9時に端末へ通知する</IonToggle>
     <Button onClick={() => void run(async () => {
       if ((await LocalNotifications.requestPermissions()).display !== 'granted') { setMessage('通知は許可されていません'); return }
       await LocalNotifications.schedule({ notifications: [{ id: 41002, title: '家計簿 Native', body: '端末通知のテストです。金額や通知本文は含みません。', schedule: { at: new Date(Date.now() + 3000) } }] })
       setMessage('テスト通知を予約しました。OSの設定によって表示が遅れる場合があります。')
     })}>この端末で通知をテスト</Button>
     <Typography variant="caption">Androidの定期処理は保存済み表示の更新・期限確認を行います。バックグラウンドでの常時同期や即時通知は保証しません。サーバーからのFCM／APNs Pushは未接続です。</Typography>
-    {message && <Alert severity="info">{message}</Alert>}
+    {message && <Notice tone="info">{message}</Notice>}
   </Stack>
 }
 
@@ -134,7 +145,7 @@ export function BrowserNativeApproval() {
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
   if (!id || done || isHybridNative()) return null
-  return <Alert severity="info" sx={{ m: 2 }}>
+  return <Notice tone="info" sx={{ m: 2 }}>
     <Stack spacing={1}>
       <Typography>家計簿 Nativeへのログイン要求です。自分でアプリから開始した場合だけ許可してください。</Typography>
       <Typography>{s.account ? `このアカウントで許可: ${s.account.nickname} (${s.account.uid})` : 'いつものGoogle・LINEまたはメールで、このブラウザーへログインしてください。'}</Typography>
@@ -146,10 +157,10 @@ export function BrowserNativeApproval() {
         sessionStorage.removeItem('kakeibo:native-browser-request'); setDone(true)
         location.assign(result.url)
       })().catch((err) => setError(err instanceof Error ? err.message : '許可できませんでした')).finally(() => setBusy(false)) }}>このアカウントでアプリへのログインを許可</Button>
-      <Button disabled={busy} onClick={() => { sessionStorage.removeItem('kakeibo:native-browser-request'); setDone(true) }}>キャンセル</Button>
+      <Button variant="text" disabled={busy} onClick={() => { sessionStorage.removeItem('kakeibo:native-browser-request'); setDone(true) }}>キャンセル</Button>
       {error && <Typography color="error">{error}</Typography>}
     </Stack>
-  </Alert>
+  </Notice>
 }
 
 export function NativeBrowserAccountButton() {

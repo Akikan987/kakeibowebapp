@@ -1,0 +1,50 @@
+.settings-avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  color: var(--ion-color-primary);
+  background: var(--kakeibo-page-bg);
+  font-size: 24px;
+}
+
+.settings-avatar-large {
+  width: 72px;
+  height: 72px;
+  font-size: 38px;
+}
+
+.settings-theme ion-segment-button {
+  --color: var(--kakeibo-muted);
+  --color-checked: var(--ion-color-primary);
+  min-height: 64px;
+  min-width: 0;
+}
+
+.settings-list {
+  padding: 0;
+}
+
+.settings-list ion-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.settings-icon-button {
+  --padding-start: 0;
+  --padding-end: 0;
+  width: 44px;
+  min-height: 44px;
+  margin: 0;
+}
+
+.settings-sync-status {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}

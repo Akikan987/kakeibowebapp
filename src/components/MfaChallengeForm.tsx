@@ -1,7 +1,9 @@
 import { useRef, useState } from 'react'
-import { Alert, Box, Button, Stack, TextField, Typography } from '@mui/material'
+import { IonButton } from '@ionic/react'
+import { Stack, Typography } from '@mui/material'
 import { apiCompleteMfa, type MfaChallenge } from '../api'
 import type { Account } from '../types'
+import { AuthInput, AuthNotice, sixDigitCode } from './AuthUi'
 
 export function MfaChallengeForm({ challenge, onAuthenticated, onCancel }: {
   challenge: MfaChallenge
@@ -31,29 +33,34 @@ export function MfaChallengeForm({ challenge, onAuthenticated, onCancel }: {
     }
   }
 
-  return <Box component="form" onSubmit={(event) => { event.preventDefault(); void verify() }}>
+  return <form onSubmit={(event) => { event.preventDefault(); void verify() }}>
     <Stack spacing={2}>
       <Typography component="h2" variant="h6">2段階認証</Typography>
       <Typography color="text.secondary" variant="body2">
         {useRecoveryCode ? '設定時に保存した、未使用の復旧コードを入力してください。' : '認証アプリに表示されている6桁のコードを入力してください。'}
       </Typography>
-      <TextField
-        autoFocus
+      <AuthInput
+        autofocus
         label={useRecoveryCode ? '復旧コード' : '認証コード'}
+        name="code"
         value={code}
         disabled={busy}
-        onChange={(event) => setCode(useRecoveryCode ? event.target.value : event.target.value.replace(/\D/g, '').slice(0, 6))}
-        autoComplete={useRecoveryCode ? 'off' : 'one-time-code'}
-        slotProps={{ htmlInput: { inputMode: useRecoveryCode ? 'text' : 'numeric', autoCapitalize: 'off', spellCheck: false, maxLength: useRecoveryCode ? 32 : 6 } }}
+        onValueChange={setCode}
+        normalizeValue={useRecoveryCode ? undefined : sixDigitCode}
+        autocomplete={useRecoveryCode ? 'off' : 'one-time-code'}
+        inputmode={useRecoveryCode ? 'text' : 'numeric'}
+        autocapitalize="off"
+        spellcheck={false}
+        maxlength={useRecoveryCode ? 32 : 6}
       />
-      {error && <Alert severity="error">{error}</Alert>}
-      <Button type="submit" variant="contained" disabled={!valid || busy} sx={{ minHeight: 44 }}>認証する</Button>
-      <Button disabled={busy} onClick={() => {
+      {error && <AuthNotice kind="danger">{error}</AuthNotice>}
+      <IonButton className="auth-button" type="submit" expand="block" disabled={!valid || busy}>認証する</IonButton>
+      <IonButton className="auth-button" type="button" fill="clear" disabled={busy} onClick={() => {
         setUseRecoveryCode(!useRecoveryCode)
         setCode('')
         setError('')
-      }} sx={{ minHeight: 44 }}>{useRecoveryCode ? '認証アプリを使う' : '復旧コードを使う'}</Button>
-      <Button disabled={busy} onClick={onCancel} sx={{ minHeight: 44 }}>ログインに戻る</Button>
+      }}>{useRecoveryCode ? '認証アプリを使う' : '復旧コードを使う'}</IonButton>
+      <IonButton className="auth-button" type="button" fill="clear" disabled={busy} onClick={onCancel}>ログインに戻る</IonButton>
     </Stack>
-  </Box>
+  </form>
 }

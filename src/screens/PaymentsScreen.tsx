@@ -1,25 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
+import { IonAccordion, IonAccordionGroup, IonButton, IonIcon, IonItem, IonLabel } from '@ionic/react'
+import { chevronBack, chevronForward, trashOutline } from 'ionicons/icons'
 import AddRoundedIcon from '@mui/icons-material/AddRounded'
 import AccountBalanceWalletRoundedIcon from '@mui/icons-material/AccountBalanceWalletRounded'
 import CalendarMonthRoundedIcon from '@mui/icons-material/CalendarMonthRounded'
-import ChevronLeftRoundedIcon from '@mui/icons-material/ChevronLeftRounded'
-import ChevronRightRoundedIcon from '@mui/icons-material/ChevronRightRounded'
 import CreditCardRoundedIcon from '@mui/icons-material/CreditCardRounded'
-import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
-import ExpandMoreRoundedIcon from '@mui/icons-material/ExpandMoreRounded'
 import HistoryRoundedIcon from '@mui/icons-material/HistoryRounded'
 import {
-  Accordion,
-  AccordionDetails,
-  AccordionSummary,
   Box,
-  Button as MuiButton,
-  FormControl,
-  IconButton,
-  InputLabel,
   Link,
-  MenuItem,
-  Select,
   Stack,
   Typography,
 } from '@mui/material'
@@ -34,8 +23,10 @@ import { PaymentOverview, WithdrawalDetails, WithdrawalStatus } from '../compone
 import { AccountsPanel } from '../components/AccountsPanel'
 import { CashAccountSelect } from '../components/CashAccountSelect'
 import { PaymentNetworkSelect } from '../components/PaymentNetworkSelect'
+import { SelectField } from '../components/SelectField'
 import { type CardStatementDraft, type PaymentMethodDraft, type PrepaidChargeDraft, useStore } from '../store'
 import { PAYMENT_TYPES, PAYMENT_TYPE_LABELS, now, type CardStatement, type CardWithdrawal, type PaymentMethod, type PrepaidCharge } from '../types'
+import './PaymentsScreen.css'
 
 const emptyMethod = (): PaymentMethodDraft => ({ editingId: null, name: '', type: 'credit', closingDay: 31, paymentDay: 27, cardLastFour: '', paymentNetworks: [] })
 const emptyCharge = (prepaidMethodId: string): PrepaidChargeDraft => ({ prepaidMethodId, fundingMethodId: '', amountYen: '', chargedAtMillis: now(), note: '' })
@@ -118,7 +109,7 @@ export function PaymentsScreen({ onParentChange }: { onParentChange: (label: str
                   <Typography variant="caption" color="text.secondary">チャージ {yen(balance.charged)} ・ 利用 {yen(balance.spent)}</Typography>
                 </Box>
                 <Typography fontWeight={700} color="primary.main" sx={{ flexShrink: 0 }}>{yen(balance.balance)}</Typography>
-                <MuiButton size="small" sx={{ flexShrink: 0, minWidth: 0 }} onClick={() => setChargeDraft(emptyCharge(balance.methodId))}>チャージ</MuiButton>
+                <IonButton size="small" fill="clear" onClick={() => setChargeDraft(emptyCharge(balance.methodId))}>チャージ</IonButton>
               </Stack>
             </Box>)}
           </Card>
@@ -138,13 +129,10 @@ export function PaymentsScreen({ onParentChange }: { onParentChange: (label: str
               <Typography fontWeight={700}>{calendarMonth.month + 1}月{selectedCalendarDay}日の引き落とし</Typography>
               {selectedWithdrawals.length === 0 ? (
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>この日の引き落とし予定はありません</Typography>
-              ) : selectedWithdrawals.map((item, index) => <Box key={item.methodId}>
-                {index > 0 && <Divider />}
-                <MuiButton fullWidth color="inherit" onClick={() => setDetailKey(withdrawalKey(item.methodId, item.withdrawalAtMillis))} sx={{ justifyContent: 'space-between', gap: 2, py: 1 }}>
-                  <Typography sx={{ minWidth: 0, textAlign: 'left' }}>{item.methodName}</Typography>
-                  <Stack alignItems="flex-end" spacing={0.5} sx={{ flexShrink: 0 }}><Typography fontWeight={600}>{yen(item.amountYen)}</Typography><WithdrawalStatus status={displayWithdrawals.find((row) => row.methodId === item.methodId && row.withdrawalAtMillis === item.withdrawalAtMillis)?.status ?? 'estimated'} /></Stack>
-                </MuiButton>
-              </Box>)}
+              ) : selectedWithdrawals.map((item) => <IonItem key={item.methodId} button detail onClick={() => setDetailKey(withdrawalKey(item.methodId, item.withdrawalAtMillis))}>
+                <IonLabel className="ion-text-wrap">{item.methodName}</IonLabel>
+                <Stack slot="end" alignItems="flex-end" spacing={0.5} sx={{ my: 0.75 }}><Typography fontWeight={600}>{yen(item.amountYen)}</Typography><WithdrawalStatus status={displayWithdrawals.find((row) => row.methodId === item.methodId && row.withdrawalAtMillis === item.withdrawalAtMillis)?.status ?? 'estimated'} /></Stack>
+              </IonItem>)}
               {selectedWithdrawals.length > 0 && <Stack direction="row" justifyContent="space-between" sx={{ pt: 0.75 }}><Typography fontWeight={700}>合計</Typography><Typography fontWeight={700} color="error.main">{yen(selectedWithdrawals.reduce((sum, item) => sum + item.amountYen, 0))}</Typography></Stack>}
             </Box>
           </Card>}
@@ -173,7 +161,7 @@ export function PaymentsScreen({ onParentChange }: { onParentChange: (label: str
           {index > 0 && <Divider />}
           <Stack direction="row" alignItems="center" spacing={1} sx={{ p: 2 }}>
             <Box sx={{ minWidth: 0, flex: 1 }}><Typography fontWeight={600}>{s.paymentMethodName(charge.prepaidMethodId)}</Typography><Typography fontWeight={600} color="success.main" sx={{ my: 0.5 }}>+{yen(charge.amountYen)}</Typography><Typography variant="caption" color="text.secondary">{fullDate(charge.chargedAtMillis)} ・ {charge.fundingMethodId ? s.paymentMethodName(charge.fundingMethodId) : '初期残高・残高調整'}{charge.note && ` ・ ${charge.note}`}</Typography></Box>
-            <IconButton aria-label="チャージ記録を取り消す" onClick={() => setPendingChargeDelete(charge)}><DeleteOutlineRoundedIcon /></IconButton>
+            <IonButton className="payment-icon-button" fill="clear" color="danger" aria-label="チャージ記録を取り消す" onClick={() => setPendingChargeDelete(charge)}><IonIcon slot="icon-only" icon={trashOutline} aria-hidden="true" /></IonButton>
           </Stack>
         </Box>)}</Card>)}
       </>}
@@ -209,9 +197,9 @@ function WithdrawalCalendar({ year, month, withdrawals, selectedDay, onSelectDay
   ]
   return <Card>
     <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ px: 1.5, pt: 1.5, pb: 1 }}>
-      <IconButton aria-label="カレンダーの前の月" onClick={() => onMoveMonth(-1)}><ChevronLeftRoundedIcon /></IconButton>
+      <IonButton className="payment-icon-button" fill="clear" aria-label="カレンダーの前の月" onClick={() => onMoveMonth(-1)}><IonIcon slot="icon-only" icon={chevronBack} aria-hidden="true" /></IonButton>
       <Typography variant="h6">{year}年{month + 1}月</Typography>
-      <IconButton aria-label="カレンダーの次の月" onClick={() => onMoveMonth(1)}><ChevronRightRoundedIcon /></IconButton>
+      <IonButton className="payment-icon-button" fill="clear" aria-label="カレンダーの次の月" onClick={() => onMoveMonth(1)}><IonIcon slot="icon-only" icon={chevronForward} aria-hidden="true" /></IonButton>
     </Stack>
     <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', px: 1.5, pb: 2 }}>
       {weekdays.map((label, index) => <Typography key={label} variant="caption" color={weekdayColor(index)} align="center" sx={{ py: 0.75 }}>{label}</Typography>)}
@@ -220,25 +208,21 @@ function WithdrawalCalendar({ year, month, withdrawals, selectedDay, onSelectDay
         const items = withdrawals.get(day) ?? []
         const total = items.reduce((sum, item) => sum + item.amountYen, 0)
         const selected = selectedDay === day
-        return <MuiButton
+        return <IonButton
           key={day}
           aria-label={`${month + 1}月${day}日${items.length ? ` 引き落とし${yen(total)}` : ''}`}
           aria-current={today === day ? 'date' : undefined}
           aria-pressed={selected}
           onClick={() => onSelectDay(day)}
-          variant={selected ? 'contained' : 'text'}
-          sx={{
-            minWidth: 0, minHeight: 54, px: 0.25, py: 0.5, borderRadius: 2, flexDirection: 'column', lineHeight: 1.1,
-            border: '1px solid', borderColor: today === day ? (selected ? 'primary.contrastText' : 'primary.main') : 'transparent',
-            color: selected ? 'primary.contrastText' : weekdayColor(index % 7),
-          }}
+          fill={selected ? 'solid' : 'clear'}
+          className="payment-calendar-day"
+          data-weekday={index % 7}
         >
-          <Typography variant="body2" component="span">{day}</Typography>
-          {items.length > 0 && <>
-            <Typography variant="caption" component="span" noWrap color={selected ? 'inherit' : 'text.secondary'} sx={{ fontSize: '0.6rem', letterSpacing: '-0.02em', maxWidth: '100%', overflowWrap: 'normal' }}>{yen(total)}</Typography>
-            <Box component="span" aria-hidden="true" sx={{ width: 4, height: 4, borderRadius: '50%', bgcolor: selected ? 'currentColor' : 'primary.main', mt: 0.25 }} />
-          </>}
-        </MuiButton>
+          <span className="payment-calendar-day-content">
+            <span>{day}</span>
+            {items.length > 0 && <><span className="payment-calendar-amount">{yen(total)}</span><span className="payment-calendar-dot" aria-hidden="true" /></>}
+          </span>
+        </IonButton>
       })}
     </Box>
   </Card>
@@ -253,12 +237,12 @@ function StatementModal({ draft, withdrawal, canReset, onChange, onClose, onSave
     <Box><Typography fontWeight={700}>{withdrawal?.methodName}</Typography><Typography variant="body2" color="text.secondary">予定日 {withdrawal && fullDate(withdrawal.withdrawalAtMillis)} ・ 計算上 {yen(estimate)}</Typography></Box>
     <Field onCalculate={(value) => patch({ actualAmountYen: value })} label="カード会社の確定請求額" inputMode="numeric" value={draft.actualAmountYen} onChange={(event) => patch({ actualAmountYen: event.target.value.replace(/[^0-9]/g, '') })} />
     <Typography variant="body2" color={difference === 0 ? 'text.secondary' : 'warning.main'}>予定との差額 {difference >= 0 ? '+' : ''}{yen(difference)}</Typography>
-    <FormControl fullWidth><InputLabel id="statement-status">状態</InputLabel><Select labelId="statement-status" label="状態" value={draft.status} onChange={(event) => patch({ status: event.target.value as CardStatementDraft['status'] })}><MenuItem value="confirmed">請求額確定</MenuItem><MenuItem value="paid">引き落とし済み</MenuItem></Select></FormControl>
+    <SelectField label="状態" value={draft.status} onChange={(status) => patch({ status: status as CardStatementDraft['status'] })}><option value="confirmed">請求額確定</option><option value="paid">引き落とし済み</option></SelectField>
     <CashAccountSelect label="引き落とし口座" value={draft.cashAccountId ?? ''} onChange={(cashAccountId) => patch({ cashAccountId })} />
     {draft.status === 'paid' && <Field label="実際の引き落とし日時" type="datetime-local" value={toLocalInput(draft.paidAtMillis ?? draft.withdrawalAtMillis)} onChange={(event) => patch({ paidAtMillis: fromLocalInput(event.target.value) })} />}
     <Typography variant="caption">指定口座の残高は「引き落とし済み」の記録だけで減らします。確定・見込みの段階では減りません。</Typography>
     <Field label="メモ（任意）" value={draft.note} onChange={(event) => patch({ note: event.target.value })} />
-    <Stack direction="row" spacing={1}><Button variant="outline" onClick={onClose}>キャンセル</Button><Button onClick={() => void onSave()}>保存</Button></Stack>{canReset && <MuiButton color="error" onClick={onReset}>入力を削除して予定額に戻す</MuiButton>}
+    <Stack direction="row" spacing={1}><Button variant="outline" onClick={onClose}>キャンセル</Button><Button onClick={() => void onSave()}>保存</Button></Stack>{canReset && <IonButton fill="clear" color="danger" onClick={onReset}>入力を削除して予定額に戻す</IonButton>}
   </Stack></Modal>
 }
 
@@ -266,7 +250,7 @@ function EmptyText({ children }: { children: React.ReactNode }) { return <Typogr
 function HelpText({ children }: { children: React.ReactNode }) { return <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 0.5, py: 1 }}>{children}</Typography> }
 
 function DaySelect({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {
-  return <FormControl fullWidth><InputLabel>{label}</InputLabel><Select label={label} value={value} onChange={(event) => onChange(Number(event.target.value))}>{Array.from({ length: 30 }, (_, index) => index + 1).map((day) => <MenuItem key={day} value={day}>{day}日</MenuItem>)}<MenuItem value={31}>月末</MenuItem></Select></FormControl>
+  return <SelectField label={label} value={value} onChange={(day) => onChange(Number(day))}>{Array.from({ length: 31 }, (_, index) => index + 1).map((day) => <option key={day} value={day}>{dayLabel(day)}</option>)}</SelectField>
 }
 
 function PaymentMethodModal({ draft, networkOptions, canDelete, onDelete, onChange, onClose, onSave }: { draft: PaymentMethodDraft; networkOptions: PaymentNetwork[]; canDelete: boolean; onDelete: () => void; onChange: (draft: PaymentMethodDraft) => void; onClose: () => void; onSave: () => Promise<void> }) {
@@ -284,7 +268,7 @@ function PaymentMethodModal({ draft, networkOptions, canDelete, onDelete, onChan
   }, [draft.type, trimmedCardName])
 
   return <Modal title={draft.editingId ? '決済方法を編集' : '決済方法を追加'} onClose={onClose}><Stack spacing={2}>
-    <FormControl fullWidth><InputLabel>種類</InputLabel><Select label="種類" value={draft.type} onChange={(event) => patch({ type: event.target.value as PaymentMethodDraft['type'] })}>{PAYMENT_TYPES.map((type) => <MenuItem key={type} value={type}>{PAYMENT_TYPE_LABELS[type]}</MenuItem>)}</Select></FormControl>
+    <SelectField label="種類" value={draft.type} onChange={(type) => patch({ type: type as PaymentMethodDraft['type'] })}>{PAYMENT_TYPES.map((type) => <option key={type} value={type}>{PAYMENT_TYPE_LABELS[type]}</option>)}</SelectField>
     <Field label={draft.type === 'credit' ? 'カード名' : '名前'} value={draft.name} onChange={(event) => patch({ name: event.target.value })} placeholder={draft.type === 'credit' ? '例: 楽天カード' : '例: Suica'} helperText={draft.type === 'credit' ? 'カード名から検索して、締め日と引き落とし日の候補を表示します。' : undefined} />
     {draft.type !== 'prepaid' && <><CashAccountSelect label={draft.type === 'credit' ? '既定の引き落とし口座' : '既定の支出元口座・財布'} value={draft.cashAccountId ?? ''} onChange={(cashAccountId) => patch({ cashAccountId })} /><Typography variant="caption">変更は今後の記録の初期値に使います。過去の入出金の口座は自動で移しません。</Typography></>}
     {draft.type !== 'cash' && <>
@@ -293,18 +277,9 @@ function PaymentMethodModal({ draft, networkOptions, canDelete, onDelete, onChan
     </>}
     {['credit', 'debit', 'prepaid'].includes(draft.type) && <PaymentNetworkSelect value={normalizePaymentNetworks(draft.paymentNetworks)} options={networkOptions} onChange={(paymentNetworks) => patch({ paymentNetworks })} />}
     {draft.type === 'credit' && (
-      <Accordion
-        expanded={presetListExpanded}
-        onChange={(_, expanded) => setPresetListExpanded(expanded)}
-        disableGutters
-        elevation={0}
-        sx={{
-          bgcolor: 'action.hover',
-          borderRadius: '14px !important',
-          '&::before': { display: 'none' },
-        }}
-      >
-        <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />}>
+      <IonAccordionGroup className="payment-accordion" value={presetListExpanded ? 'card-presets' : undefined} onIonChange={(event) => { if (event.target === event.currentTarget) setPresetListExpanded(event.detail.value === 'card-presets') }}>
+        <IonAccordion value="card-presets">
+        <IonItem slot="header" lines="none">
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="body2" fontWeight={700}>
               既存のカード（{presetCandidates.length}件）
@@ -315,8 +290,8 @@ function PaymentMethodModal({ draft, networkOptions, canDelete, onDelete, onChan
                 : '入力した名前に一致する候補'}
             </Typography>
           </Box>
-        </AccordionSummary>
-        <AccordionDetails sx={{ pt: 0 }}>
+        </IonItem>
+        <Box slot="content" sx={{ p: 2 }}>
           {presetCandidates.length === 0 ? (
             <Typography variant="caption" color="text.secondary">
               登録済みの候補はありません。締め日と引き落とし日を手入力してください。
@@ -333,29 +308,30 @@ function PaymentMethodModal({ draft, networkOptions, canDelete, onDelete, onChan
                       {preset.note}
                     </Typography>
                   </Box>
-                  <MuiButton size="small" variant="outlined" sx={{ alignSelf: 'flex-end', flexShrink: 0 }} onClick={() => applyPreset(preset)}>
+                  <IonButton size="small" fill="outline" style={{ alignSelf: 'flex-end', flexShrink: 0 }} onClick={() => applyPreset(preset)}>
                     反映
-                  </MuiButton>
+                  </IonButton>
                 </Stack>
               ))}
             </Stack>
           )}
-        </AccordionDetails>
-      </Accordion>
+        </Box>
+        </IonAccordion>
+      </IonAccordionGroup>
     )}
     {draft.type === 'credit' && <><Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}><DaySelect label="締め日" value={draft.closingDay} onChange={(closingDay) => patch({ closingDay })} /><DaySelect label="引き落とし日" value={draft.paymentDay} onChange={(paymentDay) => patch({ paymentDay })} /></Stack><Typography variant="caption" color="text.secondary">締め日までの利用分を、翌月の引き落とし日として計算します。</Typography>{selectedPreset && <Typography variant="caption" color="text.secondary">この候補は公式情報を{selectedPreset.verifiedAt}に確認。保存前に実際のカード明細も確認してください。 <Link href={selectedPreset.officialUrl} target="_blank" rel="noreferrer">公式情報</Link></Typography>}</>}
     <Stack direction="row" spacing={1.5}><Button variant="outline" onClick={onClose}>キャンセル</Button><Button onClick={() => void onSave()}>保存</Button></Stack>
-    {canDelete && <MuiButton color="error" onClick={onDelete}>この決済方法を削除</MuiButton>}
+    {canDelete && <IonButton fill="clear" color="danger" onClick={onDelete}>この決済方法を削除</IonButton>}
   </Stack></Modal>
 }
 
 function ChargeModal({ draft, methods, prepaidMethods, onChange, onClose, onSave }: { draft: PrepaidChargeDraft; methods: PaymentMethod[]; prepaidMethods: PaymentMethod[]; onChange: (draft: PrepaidChargeDraft) => void; onClose: () => void; onSave: () => Promise<void> }) {
   const patch = (value: Partial<PrepaidChargeDraft>) => onChange({ ...draft, ...value })
   return <Modal title="プリペイドにチャージ" onClose={onClose}><Stack spacing={2}>
-    <FormControl fullWidth><InputLabel>チャージ先</InputLabel><Select label="チャージ先" value={draft.prepaidMethodId} onChange={(event) => patch({ prepaidMethodId: event.target.value })}>{prepaidMethods.map((method) => <MenuItem key={method.id} value={method.id}>{method.name}</MenuItem>)}</Select></FormControl>
+    <SelectField label="チャージ先" value={draft.prepaidMethodId} onChange={(prepaidMethodId) => patch({ prepaidMethodId })}>{prepaidMethods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}</SelectField>
     <Field onCalculate={(value) => patch({ amountYen: value })} label="チャージ額（円）" inputMode="numeric" value={draft.amountYen} onChange={(event) => patch({ amountYen: event.target.value.replace(/[^0-9]/g, '') })} />
     <Field label="チャージ日時" type="datetime-local" value={toLocalInput(draft.chargedAtMillis)} onChange={(event) => patch({ chargedAtMillis: fromLocalInput(event.target.value) })} />
-    <FormControl fullWidth><InputLabel>チャージに使った決済方法</InputLabel><Select label="チャージに使った決済方法" value={draft.fundingMethodId} onChange={(event) => patch({ fundingMethodId: event.target.value })}><MenuItem value="">初期残高・残高調整（引落に加算しない）</MenuItem>{methods.filter((method) => method.id !== draft.prepaidMethodId).map((method) => <MenuItem key={method.id} value={method.id}>[{PAYMENT_TYPE_LABELS[method.type]}] {method.name}</MenuItem>)}</Select></FormControl>
+    <SelectField label="チャージに使った決済方法" value={draft.fundingMethodId} onChange={(fundingMethodId) => patch({ fundingMethodId })}><option value="">初期残高・残高調整（引落に加算しない）</option>{methods.filter((method) => method.id !== draft.prepaidMethodId).map((method) => <option key={method.id} value={method.id}>[{PAYMENT_TYPE_LABELS[method.type]}] {method.name}</option>)}</SelectField>
     <Field label="メモ（任意）" value={draft.note} onChange={(event) => patch({ note: event.target.value })} />
     <Typography variant="caption" color="text.secondary">チャージは支出統計には加えません。クレジットを選ぶと、そのカードの引き落とし予定額に加算します。</Typography>
     <Stack direction="row" spacing={1.5}><Button variant="outline" onClick={onClose}>キャンセル</Button><Button onClick={() => void onSave()}>記録</Button></Stack>

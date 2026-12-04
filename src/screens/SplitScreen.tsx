@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import DeleteOutlineRoundedIcon from '@mui/icons-material/DeleteOutlineRounded'
-import EditRoundedIcon from '@mui/icons-material/EditRounded'
-import PersonAddRoundedIcon from '@mui/icons-material/PersonAddRounded'
-import { Alert, Box, CardContent, Chip, IconButton, Stack, Typography } from '@mui/material'
-import { Button, Card, Divider, Field, LargeTitle, Modal, Screen, SectionHeader, formatDate, yen } from '../components/ui'
+import { IonBadge, IonIcon, IonItem, IonLabel, IonList } from '@ionic/react'
+import { createOutline, personAddOutline, trashOutline } from 'ionicons/icons'
+import { Box, CardContent, Stack, Typography } from '@mui/material'
+import { Button, Card, Divider, Field, LargeTitle, Modal, Notice, Screen, SectionHeader, formatDate, yen } from '../components/ui'
+import { LedgerIconButton } from '../components/LedgerControls'
 import { useStore } from '../store'
 import type { Member, MemberBalance, Settlement } from '../types'
 import { SplitInvitations } from '../components/SplitInvitations'
@@ -38,15 +38,15 @@ function SettlementDialog({ target, onClose }: { target: MemberBalance; onClose:
     }
   }
 
-  return <Modal title={`${target.name} から清算された額`} onClose={() => { if (!savingRef.current) onClose() }}>
+  return <Modal title={`${target.name} から清算された額`} dismissible={!saving} onClose={() => { if (!savingRef.current) onClose() }}>
     <Stack spacing={2}>
       <Typography fontWeight={600}>{receivedBalanceText(target.remaining)}</Typography>
       {amountToConfirm !== null ? <>
-        <Alert severity="warning">
+        <Notice tone="warning">
           {amountToConfirm > available
             ? `記録する額（${yen(amountToConfirm)}）が残額（${yen(available)}）を超えています。このまま記録しますか？`
             : `残額が変わりました。${yen(amountToConfirm)}を記録しますか？`}
-        </Alert>
+        </Notice>
         <Stack direction="row" spacing={1.5}>
           <Button variant="outline" autoFocus disabled={saving} onClick={() => setAmountToConfirm(null)}>入力に戻る</Button>
           <Button disabled={saving} onClick={() => void save(amountToConfirm)}>このまま記録</Button>
@@ -110,7 +110,7 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
           <Stack spacing={1} sx={{ p: 3 }}>
             <Stack direction="row" alignItems="center" useFlexGap flexWrap="wrap" gap={1}>
               <Typography fontWeight={600}>{balance.name}</Typography>
-              <Chip size="small" color={balance.linkedUid ? 'primary' : 'default'} variant="outlined" label={balance.linkedUid ? '共有中' : '自分だけ'} />
+              <IonBadge color={balance.linkedUid ? 'primary' : 'medium'}>{balance.linkedUid ? '共有中' : '自分だけ'}</IonBadge>
             </Stack>
             <Typography variant="h6" color={balance.remaining > 0 ? 'success.main' : 'text.secondary'}>{receivedBalanceText(balance.remaining)}</Typography>
             <Typography variant="body2" color="text.secondary">割当 {yen(balance.charged)} ・ 清算済 {yen(balance.settled)}</Typography>
@@ -133,24 +133,41 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
       {s.members.length > 0 ? <Card>{s.members.map((member, index) => {
         const balance = s.balances.find((row) => row.memberId === member.id)
         return <Box key={member.id}>{index > 0 && <Divider />}<Stack spacing={1} sx={{ p: 3 }}>
-          <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" gap={1}><Typography fontWeight={600}>{member.name}</Typography><Chip size="small" variant="outlined" label={member.linkedUid ? '共有中' : '自分だけ'} /></Stack>
+          <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" gap={1}>
+            <Typography fontWeight={600}>{member.name}</Typography>
+            <IonBadge color={member.linkedUid ? 'primary' : 'medium'}>{member.linkedUid ? '共有中' : '自分だけ'}</IonBadge>
+          </Stack>
           <Typography variant="body2" color="text.secondary">{receivedBalanceText(balance?.remaining ?? 0)}</Typography>
           <Stack direction="row" justifyContent="flex-end" spacing={0.5}>
             {balance && <Button variant="text" sx={{ width: 'auto' }} onClick={() => setSettleMemberId(balance.memberId)}>清算</Button>}
-            <IconButton aria-label={`${member.name}を編集`} onClick={() => { setRenameTarget(member); setRenameText(member.name) }}><EditRoundedIcon fontSize="small" /></IconButton>
-            <IconButton aria-label={`${member.name}を削除`} onClick={() => setPendingMemberDelete(member)}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton>
+            <LedgerIconButton label={`${member.name}を編集`} icon={createOutline} onClick={() => { setRenameTarget(member); setRenameText(member.name) }} />
+            <LedgerIconButton label={`${member.name}を削除`} icon={trashOutline} color="danger" onClick={() => setPendingMemberDelete(member)} />
           </Stack>
         </Stack></Box>
       })}</Card> : <Typography color="text.secondary">まだメンバーはいません。</Typography>}
 
-      <Card sx={{ mt: 1.5 }}><CardContent><Stack spacing={1.5}><Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}><Field label="メンバーの表示名" value={newMember} onChange={(event) => setNewMember(event.target.value)} /><Button startIcon={<PersonAddRoundedIcon />} onClick={async () => { if (await s.addMember(newMember)) setNewMember('') }} sx={{ width: { sm: 'auto' }, flexShrink: 0 }}>追加</Button></Stack><Typography variant="caption" color="text.secondary">追加しただけでは共有しません。「共有の招待・承認」から相手のアカウント名を指定して招待できます。</Typography></Stack></CardContent></Card>
+      <Card sx={{ mt: 1.5 }}><CardContent><Stack spacing={1.5}><Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}><Field label="メンバーの表示名" value={newMember} onChange={(event) => setNewMember(event.target.value)} /><Button startIcon={<IonIcon icon={personAddOutline} aria-hidden="true" />} onClick={async () => { if (await s.addMember(newMember)) setNewMember('') }} sx={{ width: { sm: 'auto' }, flexShrink: 0 }}>追加</Button></Stack><Typography variant="caption" color="text.secondary">追加しただけでは共有しません。「共有の招待・承認」から相手のアカウント名を指定して招待できます。</Typography></Stack></CardContent></Card>
       <HelpText>支出の登録画面で「他の人の負担」を入れると各人の割当に積み上がります。受け取ったら「清算」で記録すると残額が減ります。</HelpText>
       <Button variant="text" onClick={() => openSection('sharing')}>共有の招待・承認へ</Button>
       </>}
 
       {section === 'history' && <>
-        {!s.settlements.length && <Typography color="text.secondary">清算履歴はありません。</Typography>}
-        <Card>{s.settlements.map((settlement, index) => <Box key={settlement.id}>{index > 0 && <Divider />}<Stack direction="row" alignItems="center" spacing={1} sx={{ p: 3 }}><Box sx={{ minWidth: 0, flex: 1 }}><Typography fontWeight={600}>{s.memberName(settlement.memberId)}</Typography><Typography variant="body2" color="text.secondary">{formatDate(settlement.dateMillis)}</Typography><Typography fontWeight={600} color="success.main">{yen(settlement.amountYen)}</Typography></Box><IconButton aria-label="取り消し" onClick={() => setPendingDelete(settlement)}><DeleteOutlineRoundedIcon fontSize="small" /></IconButton></Stack></Box>)}</Card>
+        {s.settlements.length ? <Card>
+          <IonList className="ledger-list" role="list">
+            {s.settlements.map((settlement, index) => (
+              <IonItem key={settlement.id} role="listitem" lines={index === s.settlements.length - 1 ? 'none' : 'full'}>
+                <IonLabel className="ion-text-wrap">
+                  <h2>{s.memberName(settlement.memberId)}</h2>
+                  <p>{formatDate(settlement.dateMillis)}</p>
+                  <Typography fontWeight={600} color="success.main">{yen(settlement.amountYen)}</Typography>
+                </IonLabel>
+                <span slot="end">
+                  <LedgerIconButton label="取り消し" icon={trashOutline} color="danger" onClick={() => setPendingDelete(settlement)} />
+                </span>
+              </IonItem>
+            ))}
+          </IonList>
+        </Card> : <Typography color="text.secondary">清算履歴はありません。</Typography>}
       </>}
 
       {renameTarget && <Modal title="メンバー名を編集" onClose={() => setRenameTarget(null)}><Field label="メンバーの表示名" autoFocus value={renameText} onChange={(event) => setRenameText(event.target.value)} /><Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>表示名のみ変更します。共有先は変わりません。</Typography><Stack direction="row" spacing={1.5} sx={{ mt: 3 }}><Button variant="outline" onClick={() => setRenameTarget(null)}>キャンセル</Button><Button onClick={async () => { if (await s.renameMember(renameTarget, renameText)) setRenameTarget(null) }}>保存</Button></Stack></Modal>}

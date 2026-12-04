@@ -23,6 +23,7 @@
         const background = dark ? '#101418' : '#F5F5F7'
         document.querySelector('#theme-color').content = background
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
         document.documentElement.style.backgroundColor = background
       })()
     </script>

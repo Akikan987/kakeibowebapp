@@ -168,6 +168,8 @@
 }
 
 .ledger-home__greeting .ledger-home__avatar {
+  display: grid;
+  place-items: center;
   width: 2rem;
   height: 2rem;
   flex-shrink: 0;

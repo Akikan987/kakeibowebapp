@@ -43,19 +43,22 @@
   pointer-events: none;
 }
 
-.entry-amount-control .MuiInputLabel-root {
+.entry-amount-control .ledger-field-control label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
   clip-path: inset(50%);
 }
 
-.entry-amount-control .MuiOutlinedInput-root {
+.entry-amount-control .ledger-field-item {
+  --background: transparent;
+  --padding-start: 0;
   border-radius: 8px;
-}
-
-.entry-amount-control .MuiOutlinedInput-notchedOutline {
   border-color: transparent;
 }
 
-.entry-amount-control .MuiOutlinedInput-input {
+.entry-amount-control .ledger-field-control input {
   padding: 0 4px 0 0.68em;
   font-size: var(--entry-amount-size);
   font-weight: 750;
@@ -63,7 +66,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.entry-amount-control .MuiFormHelperText-root {
+.entry-amount-control .ledger-field-hint {
   margin-inline: 0;
 }
 
@@ -131,25 +134,27 @@
 }
 
 .entry-input-row ion-input:focus-within,
-.entry-date-row input:focus-visible,
-.entry-input-row .MuiSelect-select:focus-visible {
+.entry-input-row input:focus-visible,
+.entry-input-row select:focus-visible,
+.entry-split-person select:focus-visible {
   border-radius: 6px;
   outline: 2px solid var(--ion-color-primary);
   outline-offset: -2px;
 }
 
-.entry-input-row .MuiInputBase-root {
+.entry-input-row select,
+.entry-split-person select {
   flex: 1;
   min-width: 0;
-  margin-inline-start: 8px;
-}
-
-.entry-input-row .MuiSelect-select {
+  width: 100%;
   min-height: 44px;
-  padding-block: 9px;
-  padding-inline-end: 26px;
-  box-sizing: border-box;
+  border: 0;
+  border-radius: 6px;
+  background: var(--kakeibo-surface);
+  color: inherit;
+  font-size: max(1rem, 16px);
   text-align: end;
+  text-overflow: ellipsis;
 }
 
 .entry-input-label {
@@ -157,8 +162,40 @@
   margin-inline-end: 8px;
 }
 
-.entry-select-label {
-  cursor: pointer;
+.entry-split {
+  margin-block-start: 16px;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--kakeibo-surface);
+}
+
+.entry-split ion-item {
+  --background: var(--kakeibo-surface);
+  --color: var(--kakeibo-text);
+  --min-height: 52px;
+}
+
+.entry-split ion-label {
+  font-weight: 600;
+}
+
+.entry-split-content {
+  padding: 12px;
+  border-top: 1px solid var(--kakeibo-border);
+}
+
+.entry-split-person {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: 10px;
+}
+
+.entry-split-remove {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .entry-input-note,
@@ -188,7 +225,6 @@
 }
 
 .entry-date-actions ion-button,
-.entry-form-actions ion-button,
 .entry-amount-heading ion-button {
   min-height: 44px;
   margin: 0;
@@ -196,23 +232,18 @@
 }
 
 .entry-split-status {
-  margin-inline: auto 11px;
-  padding-inline-start: 8px;
+  color: var(--kakeibo-muted);
 }
 
-.entry-form-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+.entry-screen .entry-draft-note {
+  display: block;
   margin-block-start: 8px;
 }
 
-.entry-form-actions ion-button {
-  flex-shrink: 0;
-}
-
 .entry-save-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
   position: sticky;
   z-index: 2;
   bottom: var(--entry-keyboard-overlap, 0px);
@@ -223,10 +254,15 @@
 }
 
 .entry-save-bar ion-button {
+  min-width: 0;
   min-height: 50px;
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
   --border-radius: 10px;
   --box-shadow: none;
+}
+
+.entry-save-bar ion-button::part(native) {
+  white-space: normal;
 }

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Stack, Typography } from '@mui/material'
+import { IonButton } from '@ionic/react'
+import { Stack, Typography } from '@mui/material'
 import { ApiError, type EmailVerificationChallenge } from '../api'
-import { Button, Field, Modal } from './ui'
+import { AuthInput, AuthNotice, sixDigitCode } from './AuthUi'
+import { Modal } from './ui'
 
 const deadlineMillis = (value: number) => value < 1_000_000_000_000 ? value * 1000 : value
 
@@ -118,40 +120,42 @@ export function EmailVerification({
           ? 'このアドレスの認証が完了しています。'
           : '認証すると、アカウントの連絡先としてこのメールアドレスを確認できます。認証前もログインや家計簿の共有は引き続き利用できます。'}
       </Typography>
-      {notice && <Alert severity="success" onClose={() => setNotice('')}>{notice}</Alert>}
-      {error && !open && <Alert severity="error" onClose={() => setError('')}>{error}</Alert>}
-      {emailVerified !== true && <Button variant="outline" onClick={() => { setError(''); setNotice(''); setOpen(true) }}>
+      {notice && <AuthNotice kind="success" onClose={() => setNotice('')}>{notice}</AuthNotice>}
+      {error && !open && <AuthNotice kind="danger" onClose={() => setError('')}>{error}</AuthNotice>}
+      {emailVerified !== true && <IonButton className="auth-button" fill="outline" expand="block" onClick={() => { setError(''); setNotice(''); setOpen(true) }}>
         メールアドレスを認証
-      </Button>}
+      </IonButton>}
     </Stack>
 
-    {open && <Modal title="メールアドレスを認証" onClose={() => { if (!busy) setOpen(false) }}>
+    {open && <Modal title="メールアドレスを認証" dismissible={!busy} onClose={() => { if (!busy) setOpen(false) }}>
       <Stack spacing={2}>
         <Typography variant="body2" color="text.secondary">現在のメールアドレスに届く6桁のコードを入力してください。メールアドレスの変更は行いません。</Typography>
-        <Field label="現在のメールアドレス" type="email" value={email} readOnly />
+        <AuthInput label="現在のメールアドレス" type="email" value={email} readonly />
         {challenge ? <>
-          <Field
+          <AuthInput
             label="6桁の確認コード"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            autoFocus
+            name="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            autofocus
             value={code}
-            onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
+            onValueChange={setCode}
+            normalizeValue={sixDigitCode}
             disabled={busy || secondsLeft === 0}
             helperText={secondsLeft > 0 ? `有効期限まで約${Math.ceil(secondsLeft / 60)}分` : 'コードの有効期限が切れました。再送してください。'}
           />
-          {error && <Alert severity="error">{error}</Alert>}
+          {error && <AuthNotice kind="danger">{error}</AuthNotice>}
           <Stack spacing={1.25}>
-            <Button disabled={busy || code.length !== 6 || secondsLeft === 0} onClick={() => void confirmCode()}>{busy ? '確認中…' : 'メールアドレスを認証'}</Button>
-            <Button variant="outline" disabled={busy || resendIn > 0} onClick={() => void sendCode()}>
+            <IonButton className="auth-button" expand="block" disabled={busy || code.length !== 6 || secondsLeft === 0} onClick={() => void confirmCode()}>{busy ? '確認中…' : 'メールアドレスを認証'}</IonButton>
+            <IonButton className="auth-button" fill="outline" expand="block" disabled={busy || resendIn > 0} onClick={() => void sendCode()}>
               {resendIn > 0 ? `コードを再送（${resendIn}秒後）` : '確認コードを再送'}
-            </Button>
+            </IonButton>
           </Stack>
         </> : <>
-          {error && <Alert severity="error">{error}</Alert>}
-          <Stack direction="row" spacing={1.5}>
-            <Button variant="outline" disabled={busy} onClick={() => setOpen(false)}>キャンセル</Button>
-            <Button disabled={busy || !email} onClick={() => void sendCode()}>{busy ? '送信中…' : '確認コードを送る'}</Button>
+          {error && <AuthNotice kind="danger">{error}</AuthNotice>}
+          <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1.5}>
+            <IonButton className="auth-button" fill="outline" disabled={busy} onClick={() => setOpen(false)}>キャンセル</IonButton>
+            <IonButton className="auth-button" disabled={busy || !email} onClick={() => void sendCode()}>{busy ? '送信中…' : '確認コードを送る'}</IonButton>
           </Stack>
         </>}
       </Stack>

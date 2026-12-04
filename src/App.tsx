@@ -1,14 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { IonApp, IonButton, IonButtons, IonFab, IonFabButton, IonHeader, IonIcon, IonLabel, IonTabBar, IonTabButton, IonToolbar } from '@ionic/react'
+import { IonApp, IonButton, IonButtons, IonFab, IonFabButton, IonHeader, IonIcon, IonLabel, IonSkeletonText, IonTabBar, IonTabButton, IonToast, IonToolbar } from '@ionic/react'
 import { add, arrowBack, barChartOutline, cardOutline, listOutline, peopleOutline, pieChartOutline, settingsOutline } from 'ionicons/icons'
-import {
-  Alert,
-  Box,
-  Snackbar,
-  Skeleton,
-  Button as MuiButton,
-} from '@mui/material'
-import { Toast } from './components/ui'
+import { Notice, Toast } from './components/ui'
 import { AuthScreen } from './screens/AuthScreen'
 import { SocialCallbackScreen } from './screens/SocialCallbackScreen'
 import { clearAppShortcutFromUrl, parseAppShortcut } from './shortcuts'
@@ -186,11 +179,11 @@ export default function App() {
     return () => { active = false }
   }, [s.account?.uid, s.account?.token, gmailCompletionAttempt])
 
-  const gmailCompletionBanner = gmailCompletion && <Alert severity={gmailCompletion === 'error' ? 'warning' : 'info'} sx={{ m: 2 }}>
+  const gmailCompletionBanner = gmailCompletion && <Notice tone={gmailCompletion === 'error' ? 'warning' : 'info'} sx={{ m: 2 }}>
     {gmailCompletion === 'waiting' ? 'Gmail接続の本人確認が残っています。連携を開始した家計簿アカウントでログインしてください。' : gmailCompletion === 'working' ? '本人確認を行い、Gmail接続を完了しています…' : `${gmailCompletionError} 連携を開始した家計簿アカウントか確認してください。期限切れの場合は設定から接続をやり直してください。`}
-    {gmailCompletion === 'error' && <MuiButton color="inherit" onClick={() => setGmailCompletionAttempt((value) => value + 1)}>再試行</MuiButton>}
-    {gmailCompletion !== 'working' && <MuiButton color="inherit" onClick={clearGmailCompletion}>後で設定からやり直す</MuiButton>}
-  </Alert>
+    {gmailCompletion === 'error' && <IonButton fill="clear" onClick={() => setGmailCompletionAttempt((value) => value + 1)}>再試行</IonButton>}
+    {gmailCompletion !== 'working' && <IonButton fill="clear" onClick={clearGmailCompletion}>後で設定からやり直す</IonButton>}
+  </Notice>
 
   useEffect(() => {
     if (!s.message) return
@@ -358,10 +351,10 @@ export default function App() {
         <div className="kakeibo-content-inner">
           {gmailCompletionBanner}
           <Suspense fallback={
-            <Box role="status" aria-label="画面を読み込み中" sx={{ px: { xs: 2.5, sm: 4 }, pt: 3 }}>
-              <Skeleton animation={false} variant="rounded" height={54} sx={{ mb: 2, borderRadius: '24px' }} />
-              <Skeleton animation={false} variant="rounded" height={144} sx={{ borderRadius: '24px' }} />
-            </Box>
+            <div role="status" aria-label="画面を読み込み中" className="kakeibo-loading">
+              <IonSkeletonText />
+              <IonSkeletonText />
+            </div>
           }>
             {tab === 'home' && <HomeScreen onAddExpense={() => openEntry('home', true)} />}
             {tab === 'planning' && <PlanningScreen />}
@@ -426,7 +419,7 @@ export default function App() {
       </main>
 
       {tab !== 'add' && (
-        <nav className="kakeibo-navigation" aria-label="家計簿のメニュー">
+        <nav id="kakeibo-toast-anchor" className="kakeibo-navigation" aria-label="家計簿のメニュー">
           <div className="kakeibo-navigation-inner">
             <IonTabBar aria-label="画面を切り替える">
               {TABS.map(({ key, label, icon }) => (
@@ -448,43 +441,43 @@ export default function App() {
       {s.message && (
         <Toast text={s.message.text} kind={s.message.kind} action={s.message.action} onDone={s.clearMessage} />
       )}
-      <Snackbar
-        open={!!gmailPrompt}
+      <IonToast
+        isOpen={!!gmailPrompt}
+        position="top"
         message={gmailPrompt === 'connected' ? 'Gmailを接続しました。設定で自動確認を確認できます。' : gmailPrompt === 'error' ? 'Gmailの接続を完了できませんでした。設定で確認してください。' : 'Gmailの明細候補があります。追加画面で確認できます。'}
-        action={<MuiButton color="inherit" onClick={gmailPrompt === 'candidates' ? openGmailCandidates : () => { openSettings('integrations'); setGmailPrompt(null) }}>{gmailPrompt === 'candidates' ? tab === 'add' ? '候補まで移動' : '追加画面で確認' : '設定を確認'}</MuiButton>}
-        autoHideDuration={12000}
-        onClose={() => setGmailPrompt(null)}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        buttons={[{ text: gmailPrompt === 'candidates' ? tab === 'add' ? '候補まで移動' : '追加画面で確認' : '設定を確認', handler: gmailPrompt === 'candidates' ? openGmailCandidates : () => { openSettings('integrations'); setGmailPrompt(null) } }]}
+        duration={12000}
+        onDidDismiss={() => setGmailPrompt(null)}
       />
-      <Snackbar
-        open={gmailAckError}
+      <IonToast
+        isOpen={gmailAckError}
+        position="top"
         message="記録は保存しました。Gmail候補の処理済み更新だけに失敗しました。追加画面で候補を更新してください。"
-        action={<MuiButton color="inherit" onClick={openGmailCandidates}>候補を確認</MuiButton>}
-        autoHideDuration={10000}
-        onClose={() => setGmailAckError(false)}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        buttons={[{ text: '候補を確認', handler: openGmailCandidates }]}
+        duration={10000}
+        onDidDismiss={() => setGmailAckError(false)}
       />
-      <Snackbar
-        open={gmailCandidateEditHint}
+      <IonToast
+        isOpen={gmailCandidateEditHint}
+        position="top"
         message="編集中の明細を保存するか閉じてから、＋で新しい記録を開いて候補を確認してください。"
-        autoHideDuration={9000}
-        onClose={() => setGmailCandidateEditHint(false)}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        duration={9000}
+        onDidDismiss={() => setGmailCandidateEditHint(false)}
       />
-      <Snackbar
-        open={nativeAckError}
+      <IonToast
+        isOpen={nativeAckError}
+        position="top"
         message="記録は保存しました。保留通知の除外だけに失敗したため、設定で確認してください。"
-        autoHideDuration={8000}
-        onClose={() => setNativeAckError(false)}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+        duration={8000}
+        onDidDismiss={() => setNativeAckError(false)}
       />
-      <Snackbar
-        open={exitHint}
+      <IonToast
+        isOpen={exitHint}
+        className="ledger-toast"
+        positionAnchor="kakeibo-toast-anchor"
         message="もう一度戻ると終了します"
-        autoHideDuration={BACK_EXIT_WINDOW_MS}
-        transitionDuration={0}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        sx={{ bottom: 'calc(6.5rem + env(safe-area-inset-bottom))', zIndex: (theme) => theme.zIndex.snackbar + 1 }}
+        duration={BACK_EXIT_WINDOW_MS}
+        animated={false}
       />
     </IonApp>
   )

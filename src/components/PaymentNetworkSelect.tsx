@@ -1,5 +1,7 @@
-import { useMemo, useRef, useState } from 'react'
-import { Autocomplete, Chip, TextField } from '@mui/material'
+import { IonChip, IonIcon, IonItem, IonLabel } from '@ionic/react'
+import useAutocomplete from '@mui/material/useAutocomplete'
+import { chevronDown, close, closeCircleOutline } from 'ionicons/icons'
+import { useMemo, useState } from 'react'
 import {
   MAX_PAYMENT_NETWORK_LENGTH,
   MAX_PAYMENT_NETWORKS,
@@ -18,7 +20,6 @@ type Props = {
 export function PaymentNetworkSelect({ value, options = [], onChange }: Props) {
   const [inputValue, setInputValue] = useState('')
   const [editingKey, setEditingKey] = useState<string | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
   const limitLength = (text: string) => Array.from(text).slice(0, MAX_PAYMENT_NETWORK_LENGTH).join('')
   const choices = useMemo(() => {
     const seen = new Set<string>()
@@ -50,22 +51,18 @@ export function PaymentNetworkSelect({ value, options = [], onChange }: Props) {
     setEditingKey(null)
   }
 
-  return <Autocomplete<PaymentNetwork, true, false, true>
-      openText="候補を開く"
-      closeText="候補を閉じる"
-      clearText="クリア"
-    multiple
-    freeSolo
-    forcePopupIcon
-    openOnFocus
-    options={choices}
-    value={value}
-    inputValue={inputValue}
-    getOptionLabel={(option) => paymentNetworkLabel(String(option))}
-    isOptionEqualToValue={(option, selected) => paymentNetworkKey(option) === paymentNetworkKey(selected)}
-    filterSelectedOptions
-    onInputChange={(_, next, reason) => { if (reason !== 'reset') setInputValue(limitLength(next)) }}
-    onChange={(_, nextValues, reason, details) => {
+  const autocomplete = useAutocomplete<PaymentNetwork, true, false, true>({
+    multiple: true,
+    freeSolo: true,
+    openOnFocus: true,
+    options: choices,
+    value,
+    inputValue,
+    getOptionLabel: paymentNetworkLabel,
+    isOptionEqualToValue: (option, selected) => paymentNetworkKey(option) === paymentNetworkKey(selected),
+    filterSelectedOptions: true,
+    onInputChange: (_, next, reason) => { if (reason !== 'reset') setInputValue(limitLength(next)) },
+    onChange: (_, nextValues, reason, details) => {
       if (reason === 'removeOption' || reason === 'clear') {
         onChange(nextValues as PaymentNetwork[])
         setEditingKey(null)
@@ -74,29 +71,41 @@ export function PaymentNetworkSelect({ value, options = [], onChange }: Props) {
       }
       const selected = details?.option
       if (typeof selected === 'string' && selected.trim()) commit(selected)
-    }}
-    renderTags={(tagValues, getTagProps) => tagValues.map((tag, index) => {
-      const { key, ...tagProps } = getTagProps({ index })
-      return <Chip
-        {...tagProps}
-        key={key}
-        label={paymentNetworkLabel(tag)}
-        onClick={() => {
-          setEditingKey(paymentNetworkKey(tag))
-          setInputValue(tag)
-          requestAnimationFrame(() => inputRef.current?.focus())
-        }}
-        sx={{ maxWidth: 'calc(100% - 6px)', height: 'auto', minHeight: 32, '& .MuiChip-label': { overflowWrap: 'anywhere', whiteSpace: 'normal', py: 0.5 } }}
-      />
-    })}
-    renderInput={(params) => <TextField
-      {...params}
-      inputRef={inputRef}
-      label="支払方式（任意・複数選択）"
-      placeholder={value.length >= MAX_PAYMENT_NETWORKS ? '上限に達しています' : '例: QUICPay、Suica'}
-      onBlur={() => { if (inputValue.trim()) commit(inputValue); else setEditingKey(null) }}
-      helperText={`選択、または入力して Enter で追加。選んだ名前を押すと編集できます（最大${MAX_PAYMENT_NETWORKS}件・各${MAX_PAYMENT_NETWORK_LENGTH}文字）。同じ方式を複数カードに登録すると自動選択しません。`}
-      sx={{ '& .MuiInputBase-root': { flexWrap: 'wrap', alignItems: 'center', minWidth: 0 }, '& .MuiAutocomplete-tag': { maxWidth: '100%' } }}
-    />}
-  />
+    },
+  })
+  const { onBlur, ...inputProps } = autocomplete.getInputProps()
+  const helpId = `${autocomplete.id}-help`
+
+  return <div className="payment-network" {...autocomplete.getRootProps()}>
+    <label {...autocomplete.getInputLabelProps()}>支払方式（任意・複数選択）</label>
+    <IonItem className="payment-network-input" lines="none" ref={autocomplete.setAnchorEl}>
+      <div className="payment-network-entry">
+        <div className="payment-network-tags">{value.map((tag, index) => {
+          const { key, onDelete, ...itemProps } = autocomplete.getItemProps({ index })
+          const label = paymentNetworkLabel(tag)
+          return <IonChip key={key} outline>
+            <button {...itemProps} type="button" aria-label={`${label}を編集`} onClick={() => {
+              setEditingKey(paymentNetworkKey(tag))
+              setInputValue(tag)
+              requestAnimationFrame(() => document.getElementById(autocomplete.id)?.focus())
+            }}>{label}</button>
+            <button type="button" aria-label={`${label}を削除`} onClick={onDelete}><IonIcon icon={close} aria-hidden="true" /></button>
+          </IonChip>
+        })}</div>
+        <div className="payment-network-controls">
+          <input {...inputProps} placeholder={value.length >= MAX_PAYMENT_NETWORKS ? '上限に達しています' : '例: QUICPay、Suica'} aria-describedby={helpId}
+            onBlur={(event) => { onBlur?.(event); if (inputValue.trim()) commit(inputValue); else setEditingKey(null) }} />
+          {autocomplete.dirty && <button {...autocomplete.getClearProps()} type="button" aria-label="クリア"><IonIcon icon={closeCircleOutline} aria-hidden="true" /></button>}
+          <button {...autocomplete.getPopupIndicatorProps()} type="button" aria-label={autocomplete.popupOpen ? '候補を閉じる' : '候補を開く'} aria-expanded={autocomplete.popupOpen}><IonIcon icon={chevronDown} aria-hidden="true" /></button>
+        </div>
+      </div>
+    </IonItem>
+    {autocomplete.popupOpen && autocomplete.groupedOptions.length > 0 && <ul className="payment-network-options" {...autocomplete.getListboxProps()}>
+      {autocomplete.groupedOptions.map((option, index) => {
+        const { key, ...optionProps } = autocomplete.getOptionProps({ option: option as PaymentNetwork, index })
+        return <li key={key} {...optionProps}><IonItem lines="none"><IonLabel>{paymentNetworkLabel(option as PaymentNetwork)}</IonLabel></IonItem></li>
+      })}
+    </ul>}
+    <p id={helpId} className="payment-network-help">選択、または入力して Enter で追加。選んだ名前を押すと編集できます（最大{MAX_PAYMENT_NETWORKS}件・各{MAX_PAYMENT_NETWORK_LENGTH}文字）。同じ方式を複数カードに登録すると自動選択しません。</p>
+  </div>
 }

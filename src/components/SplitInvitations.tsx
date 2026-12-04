@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Alert, Stack, Typography } from '@mui/material'
+import { Stack, Typography } from '@mui/material'
 import { useStore } from '../store'
 import type { SplitInvitation } from '../types'
-import { Button, Card, Field, Modal, SectionHeader } from './ui'
+import { Button, Card, Field, Modal, Notice, SectionHeader } from './ui'
 
 export function SplitInvitations() {
   const s = useStore()
@@ -14,7 +14,7 @@ export function SplitInvitations() {
   const run = async (operation: () => Promise<boolean>) => { if (busy) return; setBusy(true); try { if (await operation()) { setAction(null); setTarget(null) } } finally { setBusy(false) } }
   const labels = { pending: '承認待ち', accepted: '共有中', rejected: '辞退済み', revoked: '共有停止' }
   return <><SectionHeader>共有の招待・承認</SectionHeader>
-    <Alert severity="info">新しい共有は相手の承認後に開始します。既存の共有は維持されています。メンバー名の変更だけでは共有先は変わりません。</Alert>
+    <Notice>新しい共有は相手の承認後に開始します。既存の共有は維持されています。メンバー名の変更だけでは共有先は変わりません。</Notice>
     {!s.account ? <Typography sx={{ my: 1 }}>招待・承認はログインすると使えます。自分用の割り勘記録はそのまま使えます。</Typography> : <>
       <Button variant="text" disabled={s.syncing} onClick={() => void s.syncNow(false)}>招待の状況を更新</Button>
       <Stack spacing={1.5}>{s.invitations.slice(0, limit).map((row) => <Card key={row.id} sx={{ p: 3 }}><Typography fontWeight={600}>{row.direction === 'incoming' ? `${row.nickname}さんから` : `${row.nickname}さんへ`}：{labels[row.status]}{row.legacy && '（既存共有）'}</Typography><Stack direction="row" spacing={1} sx={{ mt: 2 }}>

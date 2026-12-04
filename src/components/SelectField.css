@@ -1,0 +1,73 @@
+.ledger-select-field {
+  --background: var(--kakeibo-surface, Canvas);
+  --color: var(--kakeibo-text, CanvasText);
+  --min-height: 56px;
+  --padding-start: 12px;
+  --inner-padding-end: 12px;
+  min-width: 0;
+  flex: 1;
+  border: 1px solid var(--kakeibo-border, ButtonBorder);
+  border-radius: 12px;
+}
+
+.ledger-select-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: 100%;
+  padding-block: 7px 3px;
+}
+
+.ledger-select-content label {
+  min-width: 0;
+  color: var(--kakeibo-muted, CanvasText);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.ledger-select-content select {
+  appearance: auto;
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-size: max(1rem, 16px);
+  text-overflow: ellipsis;
+}
+
+.ledger-select-content select:focus-visible {
+  outline: 2px solid var(--ion-color-primary);
+  outline-offset: -2px;
+}
+
+.ledger-select-field[data-invalid='true'] {
+  border-color: var(--ion-color-danger);
+}
+
+.ledger-select-field-inline {
+  --padding-start: 0;
+  --inner-padding-end: 0;
+  --min-height: 44px;
+  border: 0;
+  border-radius: 0;
+}
+
+.ledger-select-field-inline .ledger-select-content {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+}
+
+.ledger-select-field-inline label {
+  color: inherit;
+  font-size: 0.9375rem;
+}
+
+.ledger-select-field-inline select {
+  text-align: end;
+}

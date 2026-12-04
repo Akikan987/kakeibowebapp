@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, CardContent, Checkbox, Chip, FormControlLabel, MenuItem, Stack, TextField, Typography } from '@mui/material'
-import { Button, Card, Field, Modal, SectionHeader, yen } from './ui'
+import { IonCheckbox, IonChip } from '@ionic/react'
+import { CardContent, Stack, Typography } from '@mui/material'
+import { Button, Notice, Card, Field, Modal, SectionHeader, yen } from './ui'
+import { SelectField } from './SelectField'
 import { emptyDraft, useStore, type ExpenseDraft } from '../store'
 import { PAYMENT_TYPE_LABELS, TYPE_EXPENSE } from '../types'
 import { matchSmbcPayment } from '../imports/smbc'
@@ -9,6 +11,7 @@ import { GmailAccountChangedError, GMAIL_CONNECTIONS_URL, GMAIL_MERCHANT_LIMIT, 
 import { isAndroidNative } from '../native/notifications'
 import { isHybridNative } from '../native/runtime'
 import { NativeBrowserAccountButton } from './NativeIntegration'
+import './IntegrationControls.css'
 
 export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, focusRequest }: {
   onImport: (draft: ExpenseDraft, eventId?: string, gmailCandidateId?: string) => void
@@ -230,7 +233,7 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
     document.getElementById('gmail-candidates')?.scrollIntoView({ block: 'start' })
     focusRequest.complete()
   }, [focusRequest, mode, showCandidates])
-  if (accountChanged) return <Alert severity="warning" action={<Button onClick={() => location.reload()}>開き直す</Button>}>アカウントが切り替わりました。Gmail連携を使うには画面を開き直してください。</Alert>
+  if (accountChanged) return <Notice tone="warning" action={<Button onClick={() => location.reload()}>開き直す</Button>}>アカウントが切り替わりました。Gmail連携を使うには画面を開き直してください。</Notice>
   if (mode === 'candidates' && !showCandidates) return null
   const candidateKindLabels: Record<GmailCandidate['candidate']['kind'], string> = {
     card_usage: 'カード・決済利用', bank_notice: '銀行入出金', card_bill: 'カード請求',
@@ -249,18 +252,18 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
     <SectionHeader>{mode === 'settings' ? 'Gmailの利用通知を自動確認' : 'Gmailの明細候補'}</SectionHeader>
     <Card id={mode === 'settings' ? 'gmail-integration' : 'gmail-candidates'} sx={{ scrollMarginTop: 'calc(5rem + env(safe-area-inset-top, 0px))' }}><CardContent><Stack spacing={2}>
       {mode === 'settings' && <Typography variant="body2">カード・銀行・電子マネーの明細メールから候補を作り、内容を確認してから家計簿に追加できます。</Typography>}
-      {mode === 'settings' && (!token ? <Alert severity="info">Gmail連携には家計簿アカウントへのログインが必要です。</Alert> : <>
-        {restricted && <Alert severity="info">Gmail連携は現在、承認した少数の利用者に限って試験提供しています。このアカウントでは接続・設定・候補の確認を利用できません。通常の家計簿とGoogleログインは引き続き利用できます。</Alert>}
-        {native && !restricted && <Alert severity="info">Gmailの認証はシステムブラウザーで行います。同じ家計簿アカウントで接続した後、この画面で更新すると接続状態・候補を確認できます。{isHybridNative() && <NativeBrowserAccountButton />}</Alert>}
-        {statusLoading && <Alert severity="info">{status ? 'Gmailの接続状態を更新しています。' : 'Gmailの接続状態を読み込み中です。'}</Alert>}
-        {statusError && <Alert severity="error">最新のGmail接続状態を取得できませんでした。通信を確認し、「接続状態・候補を更新する」から再試行してください。</Alert>}
+      {mode === 'settings' && (!token ? <Notice tone="info">Gmail連携には家計簿アカウントへのログインが必要です。</Notice> : <>
+        {restricted && <Notice tone="info">Gmail連携は現在、承認した少数の利用者に限って試験提供しています。このアカウントでは接続・設定・候補の確認を利用できません。通常の家計簿とGoogleログインは引き続き利用できます。</Notice>}
+        {native && !restricted && <Notice tone="info">Gmailの認証はシステムブラウザーで行います。同じ家計簿アカウントで接続した後、この画面で更新すると接続状態・候補を確認できます。{isHybridNative() && <NativeBrowserAccountButton />}</Notice>}
+        {statusLoading && <Notice tone="info">{status ? 'Gmailの接続状態を更新しています。' : 'Gmailの接続状態を読み込み中です。'}</Notice>}
+        {statusError && <Notice tone="error">最新のGmail接続状態を取得できませんでした。通信を確認し、「接続状態・候補を更新する」から再試行してください。</Notice>}
         {status?.connected && !restricted ? <>
           <Typography variant="body2">接続先：{status.email}</Typography>
-          <Stack direction="row" spacing={1} flexWrap="wrap"><Chip size="small" label="Gmail接続済み" /><Chip size="small" label={status.enabled ? status.discoveryEnabled ? '自動確認ON' : '同意待ち・確認待機' : '自動確認OFF'} /><Chip size="small" label={`未確認 ${status.pendingCount}件`} /></Stack>
-          <Alert severity={aiStatus.severity}><strong>{aiStatus.label}：</strong>{aiStatus.description}</Alert>
+          <Stack direction="row" gap={0.5} flexWrap="wrap"><IonChip>Gmail接続済み</IonChip><IonChip>{status.enabled ? status.discoveryEnabled ? '自動確認ON' : '同意待ち・確認待機' : '自動確認OFF'}</IonChip><IonChip>未確認 {status.pendingCount}件</IonChip></Stack>
+          <Notice tone={aiStatus.severity}><strong>{aiStatus.label}：</strong>{aiStatus.description}</Notice>
           <Typography variant="caption" color="text.secondary">約{Math.max(1, Math.round((status.intervalSeconds || 300) / 60))}分間隔でサーバーが確認します。即時ではなく、PC・サーバーが停止中は確認できません。初回接続より前のメールは取り込みません。</Typography>
           {!!status.lastCheckedAt && <Typography variant="caption" color="text.secondary">最終確認：{new Date(status.lastCheckedAt < 1e12 ? status.lastCheckedAt * 1000 : status.lastCheckedAt).toLocaleString('ja-JP')}</Typography>}
-          {status.lastError && <Alert severity="warning">{status.lastError}</Alert>}
+          {status.lastError && <Notice tone="warning">{status.lastError}</Notice>}
           {status.lastError && !native && <Button variant="outline" disabled={busy} onClick={() => void run(async () => {
             if (!window.confirm('Gmailを接続し直すと、保留中の候補とAI利用への同意がリセットされます。保存済みの家計簿データは残ります。Google画面では、現在接続しているものと同じGmailアカウントを選んでください。続けますか？')) return
             const result = await gmailRequest<{ url: string }>(s.account, 'gmail/start', { consent: true })
@@ -269,27 +272,27 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
           <Button variant="outline" disabled={busy} onClick={() => void run(() => settings(!status.enabled, status.aiEnabled, status.discoveryEnabled === true, status.discoveryEnabled === true))}>{status.enabled ? '自動確認を停止する' : '自動確認を再開する'}</Button>
           <Button variant="outline" disabled={busy || !status.enabled || !status.discoveryEnabled} onClick={() => void run(async () => { const result = await gmailRequest<{ added: number }>(s.account, 'gmail/check', {}); await refresh(); setNotice(`${result.added}件の候補を追加しました`) })}>今すぐメールを確認</Button>
           <Typography variant="subtitle2">保存後の元メール</Typography>
-          <Alert severity={status.trashEnabled ? 'warning' : 'info'}>
+          <Notice tone={status.trashEnabled ? 'warning' : 'info'}>
             {status.trashEnabled
               ? 'ON：家計簿への保存がサーバーで完了した後、該当する元メール1通だけをゴミ箱へ移動します。Gmailでは通常30日後に完全削除されます。'
               : '初期設定はOFFです。ONにすると、有効化中に新しく見つかった候補だけが対象です。既存候補や過去のメールは対象になりません。'}
-          </Alert>
+          </Notice>
           <Typography variant="caption" color="text.secondary">自動移動は約5分ごとの確認時に行います。同期・サーバーの停止中は待機し、移動に失敗しても家計簿の記録は取り消されません。新しく検出した利用候補を確認・保存した場合だけが対象です。無効化すると待機中の対象は取り消されますが、処理中のものは止められません。</Typography>
           <Stack direction="row" spacing={1} flexWrap="wrap">
-            <Chip size="small" label={`削除待ち ${status.trashPendingCount ?? 0}件`} />
-            <Chip size="small" label={`削除失敗 ${status.trashFailedCount ?? 0}件`} />
+            <IonChip>削除待ち {status.trashPendingCount ?? 0}件</IonChip>
+            <IonChip>削除失敗 {status.trashFailedCount ?? 0}件</IonChip>
           </Stack>
-          {!!status.trashFailedCount && <Alert severity="warning">元メールの移動を確認できなかった記録があります。Gmailで元メールの状態を確認してください。家計簿の明細は残っています。</Alert>}
+          {!!status.trashFailedCount && <Notice tone="warning">元メールの移動を確認できなかった記録があります。Gmailで元メールの状態を確認してください。家計簿の明細は残っています。</Notice>}
           {!status.trashCapable ? <>
             <Typography variant="caption" color="text.secondary">この機能にはGmailのメールをゴミ箱へ移動する追加権限が必要です。Googleの許可画面には読み取り・作成・送信・管理の権限が表示されますが、このアプリがメールを送信することはありません。権限を追加した後も、自動削除は別途有効化するまでOFFです。</Typography>
-            <FormControlLabel control={<Checkbox checked={trashPermissionConsent} disabled={busy || native} onChange={(_, checked) => setTrashPermissionConsent(checked)} />} label="追加権限の範囲と、Gmailで通常30日後に完全削除されることを理解して同意する" />
+            <IonCheckbox className="integration-confirmation" labelPlacement="end" justify="start" checked={trashPermissionConsent} disabled={busy || native} onIonChange={(event) => setTrashPermissionConsent(event.detail.checked)}>追加権限の範囲と、Gmailで通常30日後に完全削除されることを理解して同意する</IonCheckbox>
             <Button variant="outline" disabled={busy || native || !status.configured || !trashPermissionConsent} onClick={() => void run(async () => {
               if (!window.confirm('追加権限で再接続すると、現在の未確認候補とAI明細検出への同意がリセットされます。保存済みの家計簿は残ります。Google画面で同じ受信先アカウントを選び、戻った後にAI明細検出と元メールの自動移動をそれぞれ有効にしてください。続けますか？')) return
               const result = await gmailRequest<{ url: string }>(s.account, 'gmail/start', { consent: true, trashConsent: true })
               window.location.assign(googleAuthorizationUrl(result.url))
             })}>同意してGmailの追加権限を許可する</Button>
           </> : <>
-            <FormControlLabel control={<Checkbox checked={trashEnableConsent} disabled={busy || status.trashEnabled === true} onChange={(_, checked) => setTrashEnableConsent(checked)} />} label="保存後に対象メールをゴミ箱へ移動することに同意する" />
+            <IonCheckbox className="integration-confirmation" labelPlacement="end" justify="start" checked={trashEnableConsent} disabled={busy || status.trashEnabled === true} onIonChange={(event) => setTrashEnableConsent(event.detail.checked)}>保存後に対象メールをゴミ箱へ移動することに同意する</IonCheckbox>
             <Stack direction="row" spacing={1} flexWrap="wrap">
               {status.trashEnabled
                 ? <Button variant="outline" disabled={busy} onClick={() => void run(async () => { await gmailRequest<{ ok: boolean }>(s.account, 'gmail/trash-settings', { enabled: false, consent: false }); await refresh(); setTrashEnableConsent(false) })}>自動削除を停止する</Button>
@@ -298,13 +301,13 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
           </>}
           <Typography variant="subtitle2">AIで明細メールを検出</Typography>
           {status.discoveryEnabled ? <>
-            <Alert severity="success"><strong>AI明細検出ON：</strong>カード・銀行・電子マネーの明細メールをまとめて候補にします。新着メールだけが対象です。</Alert>
+            <Notice tone="success"><strong>AI明細検出ON：</strong>カード・銀行・電子マネーの明細メールをまとめて候補にします。新着メールだけが対象です。</Notice>
             <Typography variant="caption" color="text.secondary">AI利用状況：本日 UTC {status.aiUsedToday ?? 0} / {status.aiDailyLimit ?? 20} 回（UTC 0時にリセット）</Typography>
-            {!!status.discoveryFailedCount && <Alert severity="warning">AIでの処理に失敗したメールが{status.discoveryFailedCount}件あります。メールの詳細は表示しません。必要な場合は元メールを手動取込に貼り付けて確認してください。</Alert>}
+            {!!status.discoveryFailedCount && <Notice tone="warning">AIでの処理に失敗したメールが{status.discoveryFailedCount}件あります。メールの詳細は表示しません。必要な場合は元メールを手動取込に貼り付けて確認してください。</Notice>}
             <Button variant="outline" disabled={busy} onClick={() => void run(() => settings(status.enabled, false, false, false))}>AI明細検出を停止する</Button>
           </> : <>
             <Typography variant="caption" color="text.secondary">有効にすると、カード・銀行・電子マネーの明細メールをAIで判定し、候補を作ります。件名と取引に関する本文を加工してOpenAIへ送信します。人名やリンク等を除きますが匿名化は完全ではなく、誤判定もあり得ます。現在のAPI費用は運営負担で、1利用者あたりUTC日次{status.aiDailyLimit ?? 20}回までです。有効化後に届く新着メールだけが対象で、過去メールを一括解析したり、Gmail全体をAIへ送ったりしません。AIの利用・検出はこの同意をして有効化するまで待機します。</Typography>
-            <FormControlLabel control={<Checkbox checked={discoveryConsent} disabled={busy || status.discoveryAvailable !== true} onChange={(_, checked) => setDiscoveryConsent(checked)} />} label="対象範囲、加工した件名・取引に関する本文のOpenAIへの送信、匿名化の限界、精度、費用と上限を理解して同意する" />
+            <IonCheckbox className="integration-confirmation" labelPlacement="end" justify="start" checked={discoveryConsent} disabled={busy || status.discoveryAvailable !== true} onIonChange={(event) => setDiscoveryConsent(event.detail.checked)}>対象範囲、加工した件名・取引に関する本文のOpenAIへの送信、匿名化の限界、精度、費用と上限を理解して同意する</IonCheckbox>
             <Button variant="outline" disabled={busy || !discoveryConsent || status.discoveryAvailable !== true} onClick={() => void run(async () => {
               if (!token) return
               await gmailRequest(s.account, 'gmail/settings', { enabled: status.enabled, aiEnabled: true, aiConsent: true, discoveryEnabled: true, discoveryConsent: true })
@@ -313,11 +316,11 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
             {status.discoveryAvailable !== true && <Typography variant="caption" color="text.secondary">AI明細検出は現在サーバー設定待ちです。</Typography>}
           </>}
         </> : status && !restricted ? <>
-          <Alert severity={aiStatus.severity}><strong>{aiStatus.label}：</strong>{aiStatus.description}</Alert>
-          <Alert severity="info">Googleの許可画面ではGmail全体を読み取れる権限（gmail.readonly）が表示されます。明細メールのAI検出は、この画面で別途同意して有効化するまで行いません。有効化後も対象は新着の明細候補メールです。</Alert>
+          <Notice tone={aiStatus.severity}><strong>{aiStatus.label}：</strong>{aiStatus.description}</Notice>
+          <Notice tone="info">Googleの許可画面ではGmail全体を読み取れる権限（gmail.readonly）が表示されます。明細メールのAI検出は、この画面で別途同意して有効化するまで行いません。有効化後も対象は新着の明細候補メールです。</Notice>
           <Typography variant="caption" color="text.secondary">Googleの接続トークンをサーバーで暗号化保存します。メール本文は取得・解析時のみ使用し永続保存しません。日時・店名・金額などの候補はサーバーに保存されます。AI明細検出は初期OFFで、明示的に同意するまでメールをAI処理しません。</Typography>
           <Typography variant="caption" color="text.secondary">家計簿へのログイン用Googleアカウントとは別のGmailも選べます。次のGoogle画面で、利用通知を受信しているアカウントを選んでください。</Typography>
-          <FormControlLabel control={<Checkbox checked={connectConsent} disabled={busy || native} onChange={(_, checked) => setConnectConsent(checked)} />} label="権限・データの取り扱いを理解し、Gmail連携に同意する" />
+          <IonCheckbox className="integration-confirmation" labelPlacement="end" justify="start" checked={connectConsent} disabled={busy || native} onIonChange={(event) => setConnectConsent(event.detail.checked)}>権限・データの取り扱いを理解し、Gmail連携に同意する</IonCheckbox>
           <Button disabled={busy || native || !status?.configured || !connectConsent} onClick={() => void run(async () => { const result = await gmailRequest<{ url: string }>(s.account, 'gmail/start', { consent: true }); window.location.assign(googleAuthorizationUrl(result.url)) })}>GoogleでGmailを接続する</Button>
           {status && !status.configured && <Typography variant="caption" color="text.secondary">サーバー側のGmail連携設定が必要です。</Typography>}
         </> : null}
@@ -347,32 +350,32 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
         </>}
       </>)}
       {mode === 'settings' && <>
-        {notice && <Alert severity="success">{notice}</Alert>}
-        {disconnectOutcome && <Alert severity={disconnectOutcome.disconnected && disconnectOutcome.revoked ? 'success' : 'warning'}>
+        {notice && <Notice tone="success">{notice}</Notice>}
+        {disconnectOutcome && <Notice tone={disconnectOutcome.disconnected && disconnectOutcome.revoked ? 'success' : 'warning'}>
         {disconnectOutcome.message}
         {disconnectOutcome.disconnected && !disconnectOutcome.revoked && <> <a href={GMAIL_CONNECTIONS_URL} target="_blank" rel="noreferrer">Googleアカウント設定でアクセスを手動で削除</a></>}
-        </Alert>}
+        </Notice>}
         {showCandidates && <Button variant="outline" onClick={onOpenCandidates}>追加画面で候補を確認する</Button>}
       </>}
       {mode === 'candidates' && <>
-        {statusLoading && <Alert severity="info">Gmailの候補を読み込み中です。</Alert>}
-        {statusError && <Alert severity="error">候補を更新できませんでした。通信を確認して、もう一度更新してください。</Alert>}
+        {statusLoading && <Notice tone="info">Gmailの候補を読み込み中です。</Notice>}
+        {statusError && <Notice tone="error">候補を更新できませんでした。通信を確認して、もう一度更新してください。</Notice>}
         <Button variant="text" disabled={busy || statusLoading} onClick={() => void refresh().catch(() => { /* The refresh error is shown above. */ })}>候補を更新する</Button>
         {items.length > 0 && <Typography variant="subtitle2">内容を確認してから追加できます</Typography>}
         {!statusLoading && !items.length && !statusError && <Typography variant="body2" color="text.secondary">未確認の候補はありません。</Typography>}
         {items.map((item) => <Card key={item.id} variant="outlined"><CardContent><Stack spacing={1.5}>
-          <Chip size="small" label={candidateKindLabels[item.candidate.kind]} sx={{ alignSelf: 'flex-start' }} />
+          <IonChip style={{ alignSelf: 'flex-start' }}>{candidateKindLabels[item.candidate.kind]}</IonChip>
           <Typography>{item.candidate.merchant || candidateKindLabels[item.candidate.kind]}</Typography>
           <Typography variant="body2">{item.candidate.amountYen === null ? '金額を確認してください' : yen(item.candidate.amountYen)}{item.candidate.purchasedAtMillis ? ` ・ ${new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'short' }).format(item.candidate.purchasedAtMillis)}` : ' ・ 日時不明'}</Typography>
           <Button variant="outline" disabled={busy} onClick={() => review(item)}>内容を確認する</Button>
           <Button variant="text" disabled={busy} onClick={() => { if (token) void run(async () => { await gmailCandidateAction(s.account, item.id, 'dismiss'); await refresh() }) }}>この候補を除外する</Button>
         </Stack></CardContent></Card>)}
-        {notice && <Alert severity="success">{notice}</Alert>}
-        {error && !selected && <Alert severity="error">{error}</Alert>}
+        {notice && <Notice tone="success">{notice}</Notice>}
+        {error && !selected && <Notice tone="error">{error}</Notice>}
       </>}
     </Stack></CardContent></Card>
-    {!restricted && candidate && <Modal title="Gmailの明細候補（未保存）" onClose={() => { if (!busy) { setSelected(null); setError('') } }}><Stack spacing={2}>
-      <Chip size="small" label={candidateKindLabels[candidate.kind]} sx={{ alignSelf: 'flex-start' }} />
+    {!restricted && candidate && <Modal title="Gmailの明細候補（未保存）" dismissible={!busy} onClose={() => { setSelected(null); setError('') }}><Stack spacing={2}>
+      <IonChip style={{ alignSelf: 'flex-start' }}>{candidateKindLabels[candidate.kind]}</IonChip>
       {candidate.kind === 'card_usage' ? <>
         <Field label="利用先" value={reviewMerchant} disabled={busy} onChange={(event) => setReviewMerchant(event.target.value)} maxLength={GMAIL_MERCHANT_LIMIT} />
         <Field label="金額（円）" value={reviewAmount} disabled={busy} onChange={(event) => setReviewAmount(event.target.value)} inputMode="numeric" />
@@ -385,17 +388,17 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
       </>}
       <Typography variant="body2">AIの推定：{candidate.paymentType === 'unknown' ? '決済種別は不明' : PAYMENT_TYPE_LABELS[candidate.paymentType]}（手動で変更できます）</Typography>
       {candidate.cardLastFour && <Typography variant="body2">カード末尾：{candidate.cardLastFour}</Typography>}
-      {candidate.kind !== 'card_usage' && <Alert severity="info">{candidateKindNotes[candidate.kind]}</Alert>}
+      {candidate.kind !== 'card_usage' && <Notice tone="info">{candidateKindNotes[candidate.kind]}</Notice>}
       {candidate.warnings.map((warning, index) => <Typography key={index} variant="caption" color="text.secondary">・{warning}</Typography>)}
       {matchNotice && <Typography variant="caption" color="text.secondary">{matchNotice}</Typography>}
-      {candidate.kind === 'card_usage' && <TextField select fullWidth disabled={busy} label="記録する決済方法" value={methodId} onChange={(event) => { setMethodId(event.target.value); setPaymentOverrideConfirmed(false) }}><MenuItem value="">選択してください</MenuItem>{methods.map((method) => <MenuItem key={method.id} value={method.id}>{method.name}（{PAYMENT_TYPE_LABELS[method.type]}）</MenuItem>)}</TextField>}
-      {paymentMismatch && <Alert severity="warning"><Stack spacing={1}>
+      {candidate.kind === 'card_usage' && <SelectField disabled={busy} label="記録する決済方法" value={methodId} onChange={(value) => { setMethodId(value); setPaymentOverrideConfirmed(false) }}><option value="">選択してください</option>{methods.map((method) => <option key={method.id} value={method.id}>{method.name}（{PAYMENT_TYPE_LABELS[method.type]}）</option>)}</SelectField>}
+      {paymentMismatch && <Notice tone="warning"><Stack spacing={1}>
         <Typography variant="body2">AIの推定は「{candidate.paymentType === 'unknown' ? '不明' : PAYMENT_TYPE_LABELS[candidate.paymentType]}」ですが、「{selectedMethod?.name}」を選択しています。元メールと実際に利用した決済方法を確認してください。プリペイドの利用と、チャージ元カードの支払いは別の記録です。</Typography>
-        <FormControlLabel control={<Checkbox disabled={busy} checked={paymentOverrideConfirmed} onChange={(_, checked) => setPaymentOverrideConfirmed(checked)} />} label="実際の支払いを確認し、この決済方法で記録します" />
-      </Stack></Alert>}
-      {candidate.kind === 'card_usage' && !methods.length && <Alert severity="warning">先に決済タブで対応するカード・デビット・プリペイドを登録してください。</Alert>}
-      {candidate.kind === 'card_usage' && <Alert severity="info">元のメール・実際の支払いと照合してください。次の入力画面で確認してから保存できます。</Alert>}
-      {error && <Alert severity="error">{error}</Alert>}
+        <IonCheckbox className="integration-confirmation" labelPlacement="end" justify="start" disabled={busy} checked={paymentOverrideConfirmed} onIonChange={(event) => setPaymentOverrideConfirmed(event.detail.checked)}>実際の支払いを確認し、この決済方法で記録します</IonCheckbox>
+      </Stack></Notice>}
+      {candidate.kind === 'card_usage' && !methods.length && <Notice tone="warning">先に決済タブで対応するカード・デビット・プリペイドを登録してください。</Notice>}
+      {candidate.kind === 'card_usage' && <Notice tone="info">元のメール・実際の支払いと照合してください。次の入力画面で確認してから保存できます。</Notice>}
+      {error && <Notice tone="error">{error}</Notice>}
       {candidate.kind === 'card_usage' ? <Button disabled={busy || !selectedMethod || (paymentMismatch && !paymentOverrideConfirmed) || !validReview} onClick={() => void run(continueToEntry)}>入力画面で確認する</Button> : <Typography variant="caption" color="text.secondary">この候補は確認専用で、支出入力には進めません。</Typography>}
       <Button variant="text" disabled={busy} onClick={() => { setSelected(null); setError('') }}>閉じる</Button>
     </Stack></Modal>}
