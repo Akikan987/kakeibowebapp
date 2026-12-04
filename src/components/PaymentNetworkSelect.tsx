@@ -20,6 +20,7 @@ type Props = {
 export function PaymentNetworkSelect({ value, options = [], onChange }: Props) {
   const [inputValue, setInputValue] = useState('')
   const [editingKey, setEditingKey] = useState<string | null>(null)
+  const [pickerOpen, setPickerOpen] = useState(false)
   const limitLength = (text: string) => Array.from(text).slice(0, MAX_PAYMENT_NETWORK_LENGTH).join('')
   const choices = useMemo(() => {
     const seen = new Set<string>()
@@ -55,6 +56,9 @@ export function PaymentNetworkSelect({ value, options = [], onChange }: Props) {
     multiple: true,
     freeSolo: true,
     openOnFocus: true,
+    open: pickerOpen,
+    onOpen: () => setPickerOpen(true),
+    onClose: () => setPickerOpen(false),
     options: choices,
     value,
     inputValue,
@@ -94,6 +98,17 @@ export function PaymentNetworkSelect({ value, options = [], onChange }: Props) {
         })}</div>
         <div className="payment-network-controls">
           <input {...inputProps} placeholder={value.length >= MAX_PAYMENT_NETWORKS ? '上限に達しています' : '例: QUICPay、Suica'} aria-describedby={helpId}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229 || !inputValue.trim()) return
+              const input = event.currentTarget
+              const activeId = input.getAttribute('aria-activedescendant')
+              // After filtering, the autocomplete can retain a highlight for an option that has disappeared.
+              if (autocomplete.popupOpen && activeId && input.ownerDocument.getElementById(activeId)?.getAttribute('role') === 'option') return
+              event.preventDefault()
+              event.stopPropagation()
+              commit(inputValue)
+              setPickerOpen(false)
+            }}
             onBlur={(event) => { onBlur?.(event); if (inputValue.trim()) commit(inputValue); else setEditingKey(null) }} />
           {autocomplete.dirty && <button {...autocomplete.getClearProps()} type="button" aria-label="クリア"><IonIcon icon={closeCircleOutline} aria-hidden="true" /></button>}
           <button {...autocomplete.getPopupIndicatorProps()} type="button" aria-label={autocomplete.popupOpen ? '候補を閉じる' : '候補を開く'} aria-expanded={autocomplete.popupOpen}><IonIcon icon={chevronDown} aria-hidden="true" /></button>
