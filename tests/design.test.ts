@@ -67,7 +67,9 @@ test('拡大を許可し、Androidの単一theme-colorと安全領域を維持�
   assert.match(css, /--ion-safe-area-top: env\(safe-area-inset-top, 0px\)/)
   assert.match(css, /--ion-safe-area-bottom: env\(safe-area-inset-bottom, 0px\)/)
   assert.match(css, /\.kakeibo-navigation ion-tab-bar \{[^}]*min-height: max\(56px, 3\.5rem\)/)
-  assert.match(css, /\.kakeibo-content-inner \{\s*padding-bottom: 76px;/)
+  assert.match(css, /\.kakeibo-navigation ion-tab-button:nth-child\(2\) \{ margin-inline-end: 20%/)
+  assert.match(css, /\.kakeibo-add \{[^}]*left: 50%/)
+  assert.match(css, /\.ledger-sidebar \{\s*display: flex/)
 })
 
 test('動きを抑える設定はポータルも含めて適用し、本文のコピーを妨げない', () => {

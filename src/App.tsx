@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { IonApp, IonButton, IonButtons, IonFab, IonFabButton, IonHeader, IonIcon, IonLabel, IonSkeletonText, IonTabBar, IonTabButton, IonToast, IonToolbar } from '@ionic/react'
-import { add, arrowBack, barChartOutline, cardOutline, listOutline, peopleOutline, pieChartOutline, settingsOutline } from 'ionicons/icons'
+import { IonApp, IonButton, IonButtons, IonHeader, IonIcon, IonLabel, IonSkeletonText, IonTabBar, IonTabButton, IonToast, IonToolbar } from '@ionic/react'
+import { add, arrowBack, calendarOutline, close, homeOutline, mailOutline, walletOutline, listOutline, peopleOutline, pieChartOutline, settingsOutline } from 'ionicons/icons'
 import { Notice, Toast } from './components/ui'
 import { AuthScreen } from './screens/AuthScreen'
 import { SocialCallbackScreen } from './screens/SocialCallbackScreen'
@@ -13,22 +13,23 @@ import { requestSectionBack } from './sectionNavigation'
 import { nativeNotificationCommand } from './native/notifications'
 import { createGmailCompletion, GMAIL_COMPLETION_KEY, gmailCandidateAction, gmailCompletionPending, gmailOpenReason, type GmailOpenReason } from './imports/gmail'
 import { prefetchScreenAssets } from './screenPrefetch'
-import { isHybridNative } from './native/runtime'
+import { isHybridNative, isHybridAndroid, KakeiboDevice } from './native/runtime'
 
 const AddScreen = lazy(() => import('./screens/AddScreen').then((module) => ({ default: module.AddScreen })))
 const HomeScreen = lazy(() => import('./screens/HomeScreen').then((module) => ({ default: module.HomeScreen })))
 const ListScreen = lazy(() => import('./screens/ListScreen').then((module) => ({ default: module.ListScreen })))
 const PaymentsScreen = lazy(() => import('./screens/PaymentsScreen').then((module) => ({ default: module.PaymentsScreen })))
+const ScheduleScreen = lazy(() => import('./screens/ScheduleScreen').then((module) => ({ default: module.ScheduleScreen })))
 const PlanningScreen = lazy(() => import('./screens/PlanningScreen').then((module) => ({ default: module.PlanningScreen })))
 const SettingsScreen = lazy(() => import('./screens/SettingsScreen').then((module) => ({ default: module.SettingsScreen })))
 const SplitScreen = lazy(() => import('./screens/SplitScreen').then((module) => ({ default: module.SplitScreen })))
 
-type Tab = 'home' | 'planning' | 'list' | 'add' | 'payments' | 'split' | 'settings'
+type Tab = 'schedule' | 'home' | 'planning' | 'list' | 'add' | 'payments' | 'split' | 'settings'
 type MainTab = Exclude<Tab, 'add' | 'settings'>
 type SettingsDestination = 'index' | 'integrations' | 'data'
 
 const LAST_TAB_KEY = 'kakeibo:last-main-tab'
-const MAIN_TABS: MainTab[] = ['home', 'planning', 'list', 'payments', 'split']
+const MAIN_TABS: MainTab[] = ['home', 'schedule', 'planning', 'list', 'payments', 'split']
 
 const readLastTab = (): MainTab => {
   const saved = localStorage.getItem(LAST_TAB_KEY)
@@ -36,12 +37,14 @@ const readLastTab = (): MainTab => {
 }
 
 const TABS = [
-  { key: 'home', label: '収支', icon: barChartOutline },
-  { key: 'planning', label: '予算', icon: pieChartOutline },
+  { key: 'home', label: '今日', icon: homeOutline },
   { key: 'list', label: '履歴', icon: listOutline },
-  { key: 'payments', label: '決済', icon: cardOutline },
+  { key: 'schedule', label: '予定', icon: calendarOutline },
+  { key: 'payments', label: '財布', icon: walletOutline },
+  { key: 'planning', label: '予算', icon: pieChartOutline },
   { key: 'split', label: '割り勘', icon: peopleOutline },
 ] satisfies { key: MainTab; label: string; icon: string }[]
+const MOBILE_TABS = TABS.slice(0, 4)
 
 const tabLabel = (tab: MainTab) => TABS.find(({ key }) => key === tab)?.label
 
@@ -106,7 +109,11 @@ export default function App() {
     return true
   }, [closeEntry])
   const content = useRef<HTMLElement>(null)
-  useLayoutEffect(() => { if (content.current) content.current.scrollTop = 0 }, [tab])
+  const listOffset = useRef(0)
+  useLayoutEffect(() => {
+    if (content.current) content.current.scrollTop = tab === 'list' ? listOffset.current : 0
+    if (tab !== 'list' && tab !== 'add') listOffset.current = 0
+  }, [tab])
   const backNavigation = useRef<ReturnType<typeof createBackNavigation> | null>(null)
   const previousOwner = useRef(s.account?.uid)
   useEffect(() => {
@@ -125,6 +132,7 @@ export default function App() {
   }
 
   const openEntry = (returnTab: MainTab, useSelectedMonth = false) => {
+    s.clearMessage()
     setNativeImport(null)
     setGmailImport(null)
     setAddReturnTab(returnTab)
@@ -137,7 +145,7 @@ export default function App() {
     setTab('add')
   }
 
-  const openGmailCandidates = () => {
+  const openGmailCandidates = useCallback(() => {
     setGmailPrompt(null)
     if (editDraft?.editingId) {
       setGmailCandidateEditHint(true)
@@ -148,7 +156,7 @@ export default function App() {
       setTab('add')
     }
     setGmailFocusRequest((request) => request + 1)
-  }
+  }, [editDraft?.editingId, tab, settingsReturnTab, lastTab])
 
   const clearGmailCompletion = () => {
     gmailNeedsCompletion.current = false
@@ -271,10 +279,11 @@ export default function App() {
         setTab('add')
       }
       else if (shortcut === 'withdrawals') setTab('payments')
+      else if (shortcut === 'gmail-candidates' && s.account?.uid) openGmailCandidates()
     }
     window.addEventListener('kakeibo:native-shortcut', open)
     return () => window.removeEventListener('kakeibo:native-shortcut', open)
-  }, [])
+  }, [openGmailCandidates, s.account?.uid])
 
   if (socialCallback === 'complete' || socialCallback === 'error') {
     return <><SocialCallbackScreen failed={socialCallback === 'error'} onDone={(linked) => {
@@ -303,6 +312,32 @@ export default function App() {
     )
   }
 
+  const editEntry = (origin: MainTab, draft: ExpenseDraft) => {
+    s.clearMessage()
+    if (origin === 'list') listOffset.current = content.current?.scrollTop ?? 0
+    setNativeImport(null)
+    setGmailImport(null)
+    setEditDraft(draft)
+    setAddReturnTab(origin)
+    setTab('add')
+  }
+  const scheduleActions = {
+    onSplit: () => setTab('split'),
+    onPlanning: (year: number, month: number) => {
+      s.selectMonth(year, month)
+      setTab('planning')
+    },
+    onWallet: () => setTab('payments'),
+  }
+  const syncLabel = s.syncing ? '同期中…' : s.syncError
+    ? s.hasPendingChanges ? '未同期（接続待ち）' : '同期を確認'
+    : s.hasPendingChanges ? '未同期' : ''
+  const syncStatus = s.loggedIn ? syncLabel && <button type="button" disabled={s.syncing} className="kakeibo-sync"
+    onClick={() => void s.syncNow(true)} aria-label={s.syncing ? syncLabel : `${syncLabel}・同期を再試行`}>
+    <span role="status">{syncLabel}</span>
+  </button> : tab !== 'add' && <button type="button" onClick={() => openSettings('data')} className="kakeibo-storage-button">
+    この端末に保存
+  </button>
   const backParent = tab === 'add'
     ? tabLabel(addReturnTab)
     : sectionParentLabel ?? (tab === 'settings'
@@ -312,31 +347,21 @@ export default function App() {
     ? entryTitle || (editDraft?.editingId ? '編集' : editDraft?.type === TYPE_EXPENSE ? '支出を入力' : editDraft?.type === TYPE_INCOME ? '収入を入力' : '記録する')
     : tab === 'settings' ? '設定' : tabLabel(tab)
   const activeMainTab = tab === 'add' || tab === 'settings' ? null : tab
-  const Title = tab === 'home' || tab === 'add' ? 'h1' : 'span'
+  const Title = tab === 'add' ? 'h1' : 'span'
 
   return (
     <IonApp className="kakeibo-app" data-theme={resolvedMode} data-screen={tab}>
-      <IonHeader className="kakeibo-header">
+      {tab !== 'home' && <IonHeader className="kakeibo-header">
         <IonToolbar>
           <div className="kakeibo-toolbar">
             {backParent && <IonButtons>
               <IonButton aria-label={`${backParent}に戻る`} onClick={goBackWithinScreen}>
-                <IonIcon slot="icon-only" icon={arrowBack} aria-hidden="true" />
+                <IonIcon slot="icon-only" icon={tab === 'add' ? close : arrowBack} aria-hidden="true" />
               </IonButton>
             </IonButtons>}
             <Title className="kakeibo-toolbar-title">{screenTitle}</Title>
             <div className="kakeibo-toolbar-actions">
-              {s.loggedIn ? <span className="kakeibo-sync" role="status">
-                {s.syncing
-                  ? '同期中…'
-                  : s.syncError && s.hasPendingChanges
-                    ? '未同期（接続待ち）'
-                    : s.hasPendingChanges
-                      ? '未同期'
-                      : ''}
-              </span> : tab !== 'add' && <IonButton fill="clear" onClick={() => openSettings('data')} className="kakeibo-storage-button">
-                この端末に保存
-              </IonButton>}
+              {syncStatus}
               {activeMainTab && <IonButtons>
                 <IonButton aria-label="設定を開く" onClick={() => openSettings()}>
                   <IonIcon slot="icon-only" icon={settingsOutline} aria-hidden="true" />
@@ -345,7 +370,7 @@ export default function App() {
             </div>
           </div>
         </IonToolbar>
-      </IonHeader>
+      </IonHeader>}
 
       <main className="kakeibo-content" ref={content}>
         <div className="kakeibo-content-inner">
@@ -356,26 +381,24 @@ export default function App() {
               <IonSkeletonText />
             </div>
           }>
-            {tab === 'home' && <HomeScreen onAddExpense={() => openEntry('home', true)} />}
+            {tab === 'home' && <HomeScreen {...scheduleActions}
+              syncStatus={syncStatus}
+              onSettings={() => openSettings()}
+              onCandidates={openGmailCandidates}
+              onHistory={() => setTab('list')}
+              onSchedule={() => setTab('schedule')}
+              onEdit={(draft) => editEntry('home', draft)}
+              onAddExpense={() => openEntry('home', true)} />}
+            {tab === 'schedule' && <ScheduleScreen {...scheduleActions} />}
             {tab === 'planning' && <PlanningScreen />}
-            {tab === 'list' && (
-              <ListScreen
-                onAddExpense={() => openEntry('list', true)}
-                onEdit={(draft) => {
-                  setNativeImport(null)
-                  setGmailImport(null)
-                  setEditDraft(draft)
-                  setAddReturnTab('list')
-                  setTab('add')
-                }}
-                onDuplicate={(draft) => {
-                  setNativeImport(null)
-                  setGmailImport(null)
-                  setEditDraft(draft)
-                  setAddReturnTab('list')
-                  setTab('add')
-                }}
-              />
+            {(tab === 'list' || (tab === 'add' && addReturnTab === 'list')) && (
+              <div key={s.account?.uid ?? 'offline'} hidden={tab !== 'list'}>
+                <ListScreen
+                  onAddExpense={() => openEntry('list', true)}
+                  onEdit={(draft) => editEntry('list', draft)}
+                  onDuplicate={(draft) => editEntry('list', draft)}
+                />
+              </div>
             )}
             {tab === 'add' && (
               <AddScreen
@@ -393,6 +416,7 @@ export default function App() {
                   setAddDraftRevision((revision) => revision + 1)
                 }}
                 onDone={(source, expenseId) => {
+                  if (isHybridAndroid()) void KakeiboDevice.confirmEntry().catch(() => { /* Optional touch feedback. */ })
                   if (nativeImport && nativeImport.source === source && nativeImport.owner === (s.account?.uid ?? 'offline')) {
                     // Remove a pending notification only after an expense was actually saved.
                     void nativeNotificationCommand('ack', { ids: [nativeImport.id] }).catch(() => setNativeAckError(true))
@@ -420,20 +444,44 @@ export default function App() {
 
       {tab !== 'add' && (
         <nav id="kakeibo-toast-anchor" className="kakeibo-navigation" aria-label="家計簿のメニュー">
+          <div className="ledger-sidebar">
+            <div className="ledger-wordmark">
+              <svg width="36" height="28" viewBox="0 0 36 28" aria-hidden="true">
+                <path fill="#6495f5" d="M0 26 13 5l6 7L25 1l11 25z"/>
+                <path fill="#a7c6ff" d="m0 26 13-21 6 7zM16 21 25 1l11 25z"/>
+                <path fill="#416ac7" d="m0 26 19-14-3 9 20 5z"/>
+              </svg>Kakeibow
+            </div>
+            <button type="button" className="ledger-sidebar-add" onClick={() => openEntry(activeMainTab ?? lastTab)}>
+              <IonIcon icon={add} aria-hidden="true" />記録する
+            </button>
+            {TABS.map(({ key, label, icon }) => <button type="button" key={key}
+              aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>
+              <IonIcon icon={icon} aria-hidden="true" />{label}
+            </button>)}
+            {s.loggedIn && <button type="button" onClick={openGmailCandidates}>
+              <IonIcon icon={mailOutline} aria-hidden="true" />明細候補
+            </button>}
+            <button type="button" aria-current={tab === 'settings' ? 'page' : undefined}
+              className="ledger-sidebar-settings" onClick={() => openSettings()}>
+              <IonIcon icon={settingsOutline} aria-hidden="true" />設定
+            </button>
+          </div>
           <div className="kakeibo-navigation-inner">
             <IonTabBar aria-label="画面を切り替える">
-              {TABS.map(({ key, label, icon }) => (
-                <IonTabButton key={key} tab={key} selected={tab === key} onClick={() => setTab(key)}>
+              {MOBILE_TABS.map(({ key, label, icon }) => (
+                <IonTabButton key={key} tab={key}
+                  selected={tab === key || (key === 'home' && tab === 'planning') || (key === 'schedule' && tab === 'split')}
+                  onClick={() => setTab(key)}>
                   <IonIcon icon={icon} aria-hidden="true" />
                   <IonLabel>{label}</IonLabel>
                 </IonTabButton>
               ))}
             </IonTabBar>
-            {activeMainTab && <IonFab className="kakeibo-add">
-              <IonFabButton aria-label="収入・支出を追加" onClick={() => openEntry(activeMainTab)}>
-                <IonIcon icon={add} aria-hidden="true" />
-              </IonFabButton>
-            </IonFab>}
+            <button type="button" className="kakeibo-add" aria-label="収入・支出を追加"
+              onClick={() => openEntry(activeMainTab ?? lastTab)}>
+              <IonIcon icon={add} aria-hidden="true" />
+            </button>
           </div>
         </nav>
       )}

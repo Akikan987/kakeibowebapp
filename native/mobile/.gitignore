@@ -2,6 +2,8 @@
 .gradle-*/
 .tooling/
 .signing/
+firebase-client.properties
+**/google-services.json
 .debug/
 web/
 releases/

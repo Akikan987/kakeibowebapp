@@ -1,5 +1,8 @@
 apply plugin: 'com.android.application'
 def releaseInfo = new groovy.json.JsonSlurper().parse(rootProject.file('../release.json'))
+def pushConfig = new Properties()
+def pushConfigFile = rootProject.file('../firebase-client.properties')
+if (pushConfigFile.isFile()) pushConfigFile.withInputStream { pushConfig.load(it) }
 
 android {
     signingConfigs {
@@ -17,6 +20,7 @@ android {
     }
     namespace "com.kakeibodata.kakeibo.nativeapp"
     compileSdk rootProject.ext.compileSdkVersion
+    buildFeatures { buildConfig true }
     defaultConfig {
         applicationId releaseInfo.applicationId
         minSdkVersion rootProject.ext.minSdkVersion
@@ -31,6 +35,14 @@ android {
         }
     }
     buildTypes {
+        configureEach { variant ->
+            def resources = [appId: 'google_app_id', apiKey: 'google_api_key', projectId: 'project_id', senderId: 'gcm_defaultSenderId']
+            def fields = resources.collectEntries { key, resource -> [(resource): pushConfig.getProperty("${variant.name}.${key}", '')] }
+            def configured = fields.values().every { it ==~ /[A-Za-z0-9:_-]+/ }
+            if (!configured && fields.values().any { !it.empty }) throw new GradleException("Incomplete Firebase client configuration for ${variant.name}")
+            buildConfigField 'boolean', 'FCM_CONFIGURED', configured.toString()
+            if (configured) fields.each { resource, value -> resValue 'string', resource, value }
+        }
         debug { applicationIdSuffix '.debug' }
         release {
             signingConfig signingConfigs.release
@@ -53,6 +65,7 @@ dependencies {
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
     implementation 'androidx.work:work-runtime:2.10.1'
+    implementation 'com.google.firebase:firebase-messaging:25.0.1'
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
@@ -60,12 +73,3 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
-
-try {
-    def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
-        apply plugin: 'com.google.gms.google-services'
-    }
-} catch(Exception e) {
-    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
-}

@@ -189,6 +189,8 @@ interface Store {
   netAmount: (e: Expense) => number
   // 月
   month: { year: number; month: number }
+  selectMonth: (year: number, month: number) => void
+  currentMonth: () => void
   prevMonth: () => void
   nextMonth: () => void
   // アカウント
@@ -1962,6 +1964,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     splitSumOf,
     netAmount,
     month,
+    selectMonth: (year, month) => setMonth({ year, month }),
+    currentMonth: () => {
+      const date = new Date()
+      setMonth({ year: date.getFullYear(), month: date.getMonth() + 1 })
+    },
     prevMonth: () =>
       setMonth((m) =>
         m.month === 1

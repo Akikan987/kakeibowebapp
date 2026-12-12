@@ -2,6 +2,8 @@ package com.kakeibodata.kakeibo.nativeapp;
 
 import android.content.Context;
 import android.content.ComponentName;
+import android.content.Intent;
+import android.net.Uri;
 import android.appwidget.AppWidgetHost;
 import android.appwidget.AppWidgetHostView;
 import android.appwidget.AppWidgetManager;
@@ -51,6 +53,29 @@ public class PrivateStateTest {
         assertEquals(0, new NotificationStore(context).pending().length());
         DeviceState.resume(context);
         assertFalse(DeviceState.enabled(context));
+    }
+
+    @Test public void gmailPushRotationRemainsBoundToTheConsentingAccount() throws Exception {
+        DeviceState.setOwner(context, "synthetic-owner-a");
+        PrivateStore push = new PrivateStore(context, "gmail_push");
+        String device = "synthetic-device-012345";
+        String registration = "synthetic-registration-012345";
+        org.json.JSONObject binding = new org.json.JSONObject().put("owner", DeviceState.owner(context))
+            .put("deviceId", device).put("registrationId", registration).put("tokenHash", "old");
+        push.write("binding", binding.toString());
+
+        GmailPush.rotated(context, "synthetic-rotated-token");
+        org.json.JSONObject changed = new org.json.JSONObject(push.read("binding"));
+        assertEquals(NotificationFilter.digest("synthetic-rotated-token"), changed.getString("latestHash"));
+        assertEquals("old", changed.getString("tokenHash"));
+        DeviceState.setOwner(context, "synthetic-owner-b");
+        GmailPush.rotated(context, "late-token");
+        assertNull(push.read("binding"));
+
+        Intent stale = new Intent(Intent.ACTION_VIEW, Uri.parse("kakeibo-native://gmail-candidates"))
+            .putExtra("deviceId", device).putExtra("registrationId", registration);
+        GmailPush.handleNotificationTap(context, stale);
+        assertNull(stale.getData());
     }
     @Test public void widgetRendersThroughAndroidHostWithAmountsHidden() throws Exception {
         DeviceState.setOwner(context, "synthetic-owner-a");

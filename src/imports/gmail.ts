@@ -19,6 +19,17 @@ export interface GmailStatus {
   aiDailyLimit?: number; aiUsedToday?: number; discoveryFailedCount?: number
   trashEnabled?: boolean; trashCapable?: boolean; trashPendingCount?: number; trashFailedCount?: number
 }
+
+export function gmailCheckRecovery(lastError: string | undefined): 'reconnect' | 'retry' | 'review' | null {
+  // The status API returns display messages. Only known messages authorize a recovery action.
+  switch (lastError) {
+    case '再接続が必要です': return 'reconnect'
+    case 'Gmailの確認に失敗しました。時間をおいて再試行してください': return 'retry'
+    case '候補が上限です。確認・保存または破棄してください': return 'review'
+    default: return null
+  }
+}
+
 export type GmailAiStatusKind = 'not-connected' | 'server-setup' | 'consent-required' | 'discovery-enabled'
 export interface GmailAiStatusSummary {
   kind: GmailAiStatusKind

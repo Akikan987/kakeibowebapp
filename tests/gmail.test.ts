@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFile } from 'node:fs/promises'
 import vm from 'node:vm'
-import { createGmailCompletion, GMAIL_COMPLETION_KEY, GMAIL_CONNECTIONS_URL, gmailAiStatusSummary, gmailCandidates, gmailCardReviewDetails, gmailDateToInput, gmailCompletionPending, gmailDisconnectOutcome, gmailOpenReason, gmailPaymentOptions, gmailPaymentTypeMismatch, gmailRequest, gmailReviewTimestamp, googleAuthorizationUrl, pushApplicationKey, pushDeviceId, reviewGmailCandidate, sendPushTest } from '../src/imports/gmail.ts'
+import { createGmailCompletion, GMAIL_COMPLETION_KEY, GMAIL_CONNECTIONS_URL, gmailAiStatusSummary, gmailCandidates, gmailCardReviewDetails, gmailCheckRecovery, gmailDateToInput, gmailCompletionPending, gmailDisconnectOutcome, gmailOpenReason, gmailPaymentOptions, gmailPaymentTypeMismatch, gmailRequest, gmailReviewTimestamp, googleAuthorizationUrl, pushApplicationKey, pushDeviceId, reviewGmailCandidate, sendPushTest } from '../src/imports/gmail.ts'
 import { financialMessageSource } from '../src/imports/source.ts'
 import type { PaymentMethod } from '../src/types.ts'
 
@@ -108,6 +108,20 @@ test('Gmail AI status separates connection, discovery setup, new consent, and ac
   assert.match(discovery.label, /AI明細検出ON/u)
   assert.match(discovery.description, /カード・銀行・電子マネー/u)
   assert.equal(gmailAiStatusSummary({ ...base, aiEnabled: true, discoveryEnabled: true, discoveryAvailable: false }).kind, 'server-setup')
+})
+test('Gmail check recovery matches only the known actionable status messages', () => {
+  assert.equal(gmailCheckRecovery('再接続が必要です'), 'reconnect')
+  assert.equal(gmailCheckRecovery('Gmailの確認に失敗しました。時間をおいて再試行してください'), 'retry')
+  assert.equal(gmailCheckRecovery('候補が上限です。確認・保存または破棄してください'), 'review')
+
+  for (const message of [
+    undefined,
+    '',
+    '再接続が必要ですか？',
+    '一部のAI解析を時間をおいて再試行します',
+    'AI検出を保留しています。同意・設定または本日の利用上限を確認してください',
+    'AI検出を一時保留しました。3回失敗したメールは手動取り込みをご利用ください',
+  ]) assert.equal(gmailCheckRecovery(message), null)
 })
 test('Gmail disconnect reports remote revocation only when explicitly confirmed', () => {
   const revoked = gmailDisconnectOutcome({ ok: true, revoked: true })

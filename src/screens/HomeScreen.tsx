@@ -1,28 +1,164 @@
-import { IonAvatar, IonButton, IonCard, IonIcon, IonItem, IonLabel, IonList } from '@ionic/react'
-import { chevronBack, chevronForward, personOutline, receiptOutline, walletOutline } from 'ionicons/icons'
+import { useEffect, useState, type ReactNode } from 'react'
+import { useMediaQuery } from '@mui/material'
+import { IonAvatar, IonButton, IonCard, IonIcon } from '@ionic/react'
+import { basketOutline, cafeOutline, calendarOutline, chevronBack, chevronForward, eyeOffOutline, eyeOutline, mailOutline, receiptOutline, settingsOutline, trainOutline, walletOutline } from 'ionicons/icons'
 import { CategoryChart, DailyChart } from '../components/Charts'
 import { yen } from '../components/ui'
-import { useStore } from '../store'
+import { useStore, type ExpenseDraft } from '../store'
 import { DEFAULT_TITLE, TYPE_INCOME } from '../types'
+import { todayOverview } from '../domain/today'
+import { gmailRequest, type GmailStatus } from '../imports/gmail'
+import { ScheduleScreen } from './ScheduleScreen'
+import { entryFromExpense } from '../entries/fromExpense'
 import './HomeScreen.css'
 
-const recentDate = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric' })
+const recentDate = new Intl.DateTimeFormat('ja-JP', { month: 'numeric', day: 'numeric' })
+const fullDate = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })
+const signedYen = (value: number) => (value < 0 ? '−' : '') + yen(Math.abs(value))
+function expenseIcon(text: string) {
+  if (/電車|鉄道|交通|バス/.test(text)) return trainOutline
+  if (/カフェ|喫茶|コーヒー/.test(text)) return cafeOutline
+  if (/スーパー|食品|食費|日用品/.test(text)) return basketOutline
+  return receiptOutline
+}
 
-export function HomeScreen({ onAddExpense }: { onAddExpense: () => void }) {
+type HomeProps = {
+  onAddExpense: () => void
+  onEdit: (draft: ExpenseDraft) => void
+  onSettings: () => void
+  onCandidates: () => void
+  onHistory: () => void
+  onSchedule: () => void
+  onSplit: () => void
+  onWallet: () => void
+  onPlanning: (year: number, month: number) => void
+  syncStatus: ReactNode
+}
+
+function useCandidateCount() {
+  const { account } = useStore()
+  const [count, setCount] = useState(0)
+  const uid = account?.uid
+  const token = account?.token
+  useEffect(() => {
+    setCount(0)
+    if (!uid || !token) return
+    let active = true
+    let request = 0
+    const refresh = () => {
+      if (document.hidden || !navigator.onLine) return
+      const revision = ++request
+      void gmailRequest<GmailStatus>({ uid, token }, 'gmail/status').then(status => {
+        if (active && request === revision) setCount(status.connected && Number.isSafeInteger(status.pendingCount) ? status.pendingCount : 0)
+      }).catch(() => { if (active && request === revision) setCount(0) })
+    }
+    const start = window.setTimeout(refresh, 100)
+    document.addEventListener('visibilitychange', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      active = false
+      window.clearTimeout(start)
+      document.removeEventListener('visibilitychange', refresh)
+      window.removeEventListener('online', refresh)
+    }
+  }, [uid, token])
+  return count
+}
+
+export function HomeScreen({ onAddExpense, onSettings, onCandidates, onEdit, onHistory, onSchedule, syncStatus, ...actions }: HomeProps) {
   const s = useStore()
   const { summary, month } = s
-  const daysInMonth = new Date(month.year, month.month, 0).getDate()
+  const desktop = useMediaQuery('(min-width: 1024px)')
+  const pending = useCandidateCount()
+  const [today, setToday] = useState(() => new Date())
+  const [hidden, setHidden] = useState(() => localStorage.getItem('kakeibo:hide-overview') === '1')
+  useEffect(() => {
+    const update = () => setToday(new Date())
+    const timer = window.setInterval(update, 60000)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
+  const monthKey = `${month.year}-${String(month.month).padStart(2, '0')}`
+  const budget = s.budgets.find(b => b.monthKey === monthKey && b.category === '')?.amountYen
+  const { current, daysInMonth, remaining, daily, time, greeting } = todayOverview(today, month, budget, summary.expenseTotal)
+  const todayInMonth = current ? today.getDate() : undefined
   const monthStart = new Date(month.year, month.month - 1, 1).getTime()
   const monthEnd = new Date(month.year, month.month, 1).getTime()
-  const today = new Date()
-  const todayInMonth = today.getFullYear() === month.year && today.getMonth() === month.month - 1 ? today.getDate() : undefined
-  const recentExpenses = s.expenses
-    .filter((expense) => expense.purchasedAtMillis >= monthStart && expense.purchasedAtMillis < monthEnd)
-    .slice(0, 3)
-  const hasMonthlyRecords = summary.dailyTotals.size > 0 || recentExpenses.length > 0
-
+  const recent = []
+  const cutoff = current ? Date.now() : monthEnd - 1
+  for (const entry of s.expenses) {
+    if (entry.purchasedAtMillis < monthStart) break
+    if (entry.purchasedAtMillis <= cutoff) recent.push(entry)
+    if (recent.length === (desktop ? 5 : 3)) break
+  }
+  const money = (amount: number) => hidden ? '••••' : signedYen(amount)
+  const period = current ? '今月' : `${month.year}年${month.month}月`
   return (
-    <div className="ledger-home">
+    <div className="ledger-home" data-time={time}>
+      <header className="ledger-home__greeting">
+        <div>
+          <h1>{greeting}{s.account?.nickname && <span>{desktop && '、'}{s.account.nickname}さん</span>}</h1>
+          <time>{fullDate.format(today)}</time>
+        </div>
+        <div className="ledger-home__actions">
+          {syncStatus}
+          <button type="button" aria-label="設定を開く" onClick={onSettings}>
+            {s.account?.avatarDataUrl ? <IonAvatar><img src={s.account.avatarDataUrl} alt="" /></IonAvatar> : <IonIcon icon={settingsOutline} />}
+          </button>
+        </div>
+      </header>
+
+      <section className="today-hero" aria-label="家計の概要">
+        <div className="today-hero__lead">
+          <h2>{daily !== undefined ? '今日の予算目安' : period + 'の収支'}</h2>
+          <div><strong>{money(daily ?? summary.balance)}</strong>
+            <button type="button" aria-label={hidden ? 'ホームの金額を表示' : 'ホームの金額を隠す'} onClick={() => {
+              localStorage.setItem('kakeibo:hide-overview', hidden ? '0' : '1')
+              setHidden(!hidden)
+            }}><IonIcon icon={hidden ? eyeOffOutline : eyeOutline} /></button>
+          </div>
+        </div>
+        <button type="button" className="today-hero__budget" onClick={() => actions.onPlanning(month.year, month.month)}>
+          <span>{period}の{remaining !== undefined && remaining < 0 ? '予算超過' : '残り予算'}</span>
+          <strong>{remaining === undefined ? '予算を設定' : money(Math.abs(remaining))}<IonIcon icon={chevronForward} /></strong>
+          {budget !== undefined && budget > 0 && !hidden && <progress max={budget} value={Math.max(0, Math.min(summary.expenseTotal, budget))} aria-label="月の予算使用額" />}
+        </button>
+      </section>
+
+      {!current && <button type="button" className="today-return" onClick={s.currentMonth}>今月に戻る</button>}
+      <div className="today-columns">
+        <section className="today-panel" aria-labelledby="home-recent-entries">
+          <div className="today-panel__head">
+            <h2 id="home-recent-entries">{current ? '最近の明細' : period + 'の明細'}</h2>
+            <button type="button" onClick={onHistory}>すべて見る<IonIcon icon={chevronForward} /></button>
+          </div>
+          {pending > 0 && <button type="button" className="today-mail" onClick={onCandidates}>
+            <IonIcon icon={mailOutline} />明細候補が{pending}件<span>確認する<IonIcon icon={chevronForward} /></span>
+          </button>}
+          {recent.length ? recent.map(expense => {
+            const income = expense.type === TYPE_INCOME
+            const name = expense.title || expense.category || DEFAULT_TITLE
+            const amount = income ? expense.amountYen : -s.netAmount(expense)
+            return <button type="button" className="today-row" key={expense.id} onClick={() => onEdit(entryFromExpense(expense, s.splitsOfExpense(expense.id)))}>
+              <time>{recentDate.format(expense.purchasedAtMillis)}</time>
+              <IonIcon icon={income ? walletOutline : expenseIcon(name + expense.category)} />
+              <span>{name}</span>
+              <small>{income ? '収入' : s.paymentMethodName(expense.paymentMethodId)}</small>
+              <strong data-positive={amount > 0}>{!hidden && amount > 0 && '+'}{money(amount)}</strong>
+            </button>
+          }) : <div className="ledger-home__empty">
+            <p>{summary.dailyTotals.size ? '今日までの明細はありません' : 'この月はまだ記録がありません'}</p>
+            <IonButton type="button" onClick={onAddExpense}>最初の支出を記録する</IonButton>
+          </div>}
+        </section>
+        {desktop && !hidden
+          ? <div className="today-panel"><ScheduleScreen compact {...actions} /></div>
+          : <button type="button" className="today-jump" onClick={onSchedule}><IonIcon icon={calendarOutline} />お金の予定・割り勘<IonIcon icon={chevronForward} /></button>}
+      </div>
+
       <div className="ledger-home__months">
         <IonButton fill="clear" type="button" aria-label="前の月" onClick={s.prevMonth}>
           <IonIcon slot="icon-only" icon={chevronBack} aria-hidden="true" />
@@ -33,24 +169,19 @@ export function HomeScreen({ onAddExpense }: { onAddExpense: () => void }) {
         </IonButton>
       </div>
 
+
+      {!hidden && <>
       <section aria-labelledby="home-monthly-balance">
         <IonCard className="ledger-home__card ledger-home__summary">
-          <h2 id="home-monthly-balance">今月の収支</h2>
-          <p className="ledger-home__balance" data-negative={summary.balance < 0}>{yen(summary.balance)}</p>
+          <h2 id="home-monthly-balance">{period}の収支</h2>
+          <p className="ledger-home__balance" data-negative={summary.balance < 0}>{money(summary.balance)}</p>
           <dl className="ledger-home__totals">
-            <div>
-              <dt>収入</dt>
-              <dd>{yen(summary.incomeTotal)}</dd>
-            </div>
-            <div>
-              <dt>支出</dt>
-              <dd>{yen(summary.expenseTotal)}</dd>
-            </div>
+            <div><dt>収入</dt><dd>{yen(summary.incomeTotal)}</dd></div>
+            <div><dt>支出</dt><dd>{yen(summary.expenseTotal)}</dd></div>
           </dl>
         </IonCard>
       </section>
-
-      {hasMonthlyRecords ? <>
+      {(recent.length > 0 || summary.dailyTotals.size > 0) && <div className="today-columns">
         <section aria-labelledby="home-daily-expenses">
           <h2 id="home-daily-expenses" className="ledger-home__heading">日別の支出</h2>
           <IonCard className="ledger-home__card ledger-home__chart">
@@ -64,54 +195,14 @@ export function HomeScreen({ onAddExpense }: { onAddExpense: () => void }) {
           </IonCard>
         </section>
 
-        {recentExpenses.length > 0 && (
-          <section aria-labelledby="home-recent-entries">
-            <h2 id="home-recent-entries" className="ledger-home__heading">最近の明細</h2>
-            <IonCard className="ledger-home__card">
-              <IonList role="list" className="ledger-home__recent">
-                {recentExpenses.map((expense, index) => {
-                  const isIncome = expense.type === TYPE_INCOME
-                  return (
-                    <IonItem key={expense.id} role="listitem" lines={index === recentExpenses.length - 1 ? 'none' : 'full'}>
-                      <IonIcon slot="start" icon={isIncome ? walletOutline : receiptOutline} aria-hidden="true" />
-                      <IonLabel className="ion-text-wrap">
-                        <h3>{expense.title || expense.category || DEFAULT_TITLE}</h3>
-                        <p>{recentDate.format(expense.purchasedAtMillis)}{isIncome && ' · 収入'}</p>
-                      </IonLabel>
-                      <strong slot="end" className="ledger-home__recent-amount">
-                        {yen(isIncome ? expense.amountYen : s.netAmount(expense))}
-                      </strong>
-                    </IonItem>
-                  )
-                })}
-              </IonList>
-            </IonCard>
-          </section>
-        )}
-
         <section aria-labelledby="home-category-expenses">
           <h2 id="home-category-expenses" className="ledger-home__heading">品目別の支出</h2>
           <IonCard className="ledger-home__card ledger-home__chart">
             <CategoryChart data={summary.categoryTotals} />
           </IonCard>
         </section>
-      </> : (
-        <section aria-labelledby="home-empty-month">
-          <IonCard className="ledger-home__card ledger-home__empty">
-            <h2 id="home-empty-month">この月はまだ記録がありません</h2>
-            <IonButton type="button" onClick={onAddExpense}>最初の支出を記録する</IonButton>
-          </IonCard>
-        </section>
-      )}
-
-      {s.account && (
-        <div className="ledger-home__greeting">
-          <IonAvatar className="ledger-home__avatar" aria-hidden="true">
-            {s.account.avatarDataUrl ? <img src={s.account.avatarDataUrl} alt="" /> : <IonIcon icon={personOutline} />}
-          </IonAvatar>
-          <span>こんにちは、{s.account.nickname}さん</span>
-        </div>
-      )}
+      </div>}
+      </>}
     </div>
   )
 }

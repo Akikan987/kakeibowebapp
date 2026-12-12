@@ -23,6 +23,7 @@ public class MainActivity extends BridgeActivity {
     };
 
     @Override public void onCreate(Bundle state) {
+        GmailPush.handleNotificationTap(this, getIntent());
         registerPlugin(KakeiboDevicePlugin.class);
         super.onCreate(state);
         // Prevent account/notification details appearing in the recent-apps preview.
@@ -49,6 +50,11 @@ public class MainActivity extends BridgeActivity {
             return WindowInsetsCompat.CONSUMED;
         });
         ViewCompat.requestApplyInsets(webView);
+    }
+
+    @Override protected void onNewIntent(Intent intent) {
+        GmailPush.handleNotificationTap(this, intent);
+        super.onNewIntent(intent);
     }
 
     @Override public void onResume() {

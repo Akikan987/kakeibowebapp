@@ -1,0 +1,321 @@
+.money-schedule {
+  --schedule-text: var(--kakeibo-text);
+  --schedule-muted: var(--kakeibo-muted);
+  --schedule-line: var(--kakeibo-border);
+  --schedule-accent: var(--ion-color-primary);
+  --schedule-income: #126c42;
+  --schedule-warning: #754111;
+  --schedule-marker: #b56825;
+  --schedule-warning-bg: #fff0dc;
+  color: var(--schedule-text);
+  max-width: 38rem;
+  margin-inline: auto;
+  width: 100%;
+}
+
+:root[data-theme="dark"] .money-schedule {
+  --schedule-income: #a5e9ba;
+  --schedule-warning: #ffe3be;
+  --schedule-marker: #ffb75e;
+  --schedule-warning-bg: #382b21;
+}
+
+.money-schedule h1,
+.money-schedule h2,
+.money-schedule h3,
+.money-schedule p,
+.money-schedule dl,
+.money-schedule dd {
+  margin: 0;
+}
+
+.money-schedule__title,
+.money-schedule__months,
+.money-schedule__total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.money-schedule__title {
+  padding-block: .25rem;
+}
+
+.money-schedule__title h1 {
+  font-size: clamp(1.6rem, 5vw, 2.05rem);
+  letter-spacing: -.04em;
+  font-weight: 750;
+}
+
+.money-schedule__title > ion-icon {
+  font-size: 1.5rem;
+  color: var(--schedule-accent);
+}
+
+.money-schedule__months {
+  justify-content: center;
+  margin-block: .5rem .8rem;
+  font-size: 1.13rem;
+}
+
+.money-schedule button {
+  min-height: 2.75rem;
+  color: inherit;
+  cursor: pointer;
+  background: transparent;
+  font: inherit;
+  border-radius: .55rem;
+}
+
+.money-schedule button:focus-visible,
+.money-schedule summary:focus-visible {
+  outline: 2px solid var(--schedule-accent);
+  outline-offset: 2px;
+}
+
+.money-schedule button:disabled {
+  color: var(--schedule-muted);
+  opacity: .4;
+  cursor: default;
+}
+
+.money-schedule__months button {
+  min-width: 2.75rem;
+  display: grid;
+  place-items: center;
+}
+
+.money-schedule h2 {
+  font-size: 1.25rem;
+  line-height: 1.45;
+  font-weight: 710;
+}
+
+.money-schedule__total {
+  margin-top: .4rem;
+  font-size: .8rem;
+  color: var(--schedule-muted);
+}
+
+.money-schedule__total strong {
+  color: var(--schedule-text);
+  font-size: 1.16rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.money-schedule__chart {
+  display: block;
+  width: 100%;
+  max-height: 12.5rem;
+  color: var(--schedule-accent);
+}
+
+.money-schedule__chart text {
+  font-size: 11px;
+  fill: var(--schedule-muted);
+}
+
+.money-schedule__axis {
+  stroke: var(--schedule-line);
+}
+
+.money-schedule__zero {
+  stroke: var(--schedule-muted);
+  stroke-dasharray: 2.6 4;
+}
+
+.money-schedule__marker {
+  fill: var(--schedule-marker);
+  stroke: var(--kakeibo-page-bg);
+  stroke-width: 1.5;
+}
+
+.money-schedule__warning {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  padding: .65rem .75rem;
+  margin-block: .45rem .75rem;
+  border-radius: .6rem;
+  color: var(--schedule-warning);
+  background: var(--schedule-warning-bg);
+  font-size: .9rem;
+}
+
+.money-schedule__warning ion-icon {
+  flex: none;
+  color: var(--schedule-marker);
+  font-size: 1.25rem;
+}
+
+.money-schedule .money-schedule__subtle {
+  font-size: .76rem;
+  line-height: 1.55;
+  color: var(--schedule-muted);
+}
+
+.money-schedule__upcoming {
+  margin-block: 1.25rem 1rem;
+}
+
+.money-schedule__upcoming h2 {
+  margin-block-end: .3rem;
+}
+
+.money-schedule__entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.money-schedule__entries li {
+  display: grid;
+  grid-template-columns: minmax(2.25rem, max-content) minmax(0, 1fr) minmax(0, max-content);
+  gap: .5rem;
+  align-items: baseline;
+  padding-block: .6rem;
+  border-bottom: 1px solid var(--schedule-line);
+  font-size: .92rem;
+}
+
+.money-schedule__entries time {
+  font-size: .78rem;
+  color: var(--schedule-muted);
+  white-space: nowrap;
+}
+
+.money-schedule__entry-title,
+.money-schedule__entries strong {
+  overflow-wrap: anywhere;
+}
+
+.money-schedule__entries strong {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.money-schedule__income {
+  color: var(--schedule-income);
+}
+
+.money-schedule__breakdown,
+.money-schedule__detail {
+  margin-block: .65rem .45rem;
+}
+
+.money-schedule__breakdown h3 {
+  font-size: .85rem;
+  font-weight: 670;
+}
+
+.money-schedule__detail summary {
+  display: list-item;
+  cursor: pointer;
+  color: var(--schedule-accent);
+  font-size: .83rem;
+  padding-block: .45rem;
+  border-radius: .3rem;
+}
+
+.money-schedule__balances > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5rem;
+  flex-wrap: wrap;
+  padding-block: .4rem;
+  font-size: .82rem;
+  border-bottom: 1px solid var(--schedule-line);
+}
+
+.money-schedule__balances dt {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.money-schedule__balances dd {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .3rem;
+  margin-inline-start: auto;
+  color: var(--schedule-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.money-schedule__balances strong {
+  color: var(--schedule-text);
+}
+
+.money-schedule__balances small {
+  display: block;
+  color: var(--schedule-warning);
+  margin-top: .15rem;
+}
+
+.money-schedule__links {
+  border-top: 1px solid var(--schedule-line);
+  padding-block: .15rem;
+}
+
+.money-schedule__links button,
+.money-schedule__empty button {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  text-align: start;
+}
+
+.money-schedule__links button {
+  width: 100%;
+  padding-inline: .2rem;
+  font-size: .95rem;
+}
+
+.money-schedule button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--schedule-accent), transparent 92%);
+}
+
+.money-schedule__links ion-icon {
+  flex: none;
+  font-size: 1.15rem;
+  color: var(--schedule-accent);
+}
+
+.money-schedule__links .money-schedule__chevron {
+  margin-inline-start: auto;
+  color: var(--schedule-muted);
+  font-size: .95rem;
+}
+
+.money-schedule__empty {
+  display: grid;
+  justify-items: start;
+  gap: .45rem;
+  padding: .75rem;
+  margin-top: .55rem;
+  border: 1px solid var(--schedule-line);
+  border-radius: .65rem;
+  font-size: .86rem;
+  color: var(--schedule-muted);
+}
+
+.money-schedule__empty > ion-icon,
+.money-schedule__empty button {
+  color: var(--schedule-accent);
+}
+
+.money-schedule--compact .money-schedule__title h2 {
+  font-size: 1.35rem;
+}
+
+.money-schedule--compact .money-schedule__title > ion-icon {
+  font-size: 1.25rem;
+}
+
+.money-schedule--compact .money-schedule__forecast h2,
+.money-schedule--compact .money-schedule__upcoming h2 {
+  font-size: 1.05rem;
+}

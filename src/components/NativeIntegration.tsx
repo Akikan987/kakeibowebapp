@@ -7,7 +7,8 @@ import { Browser } from '@capacitor/browser'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { useStore } from '../store'
 import { apiFetch } from '../native/http'
-import { APP_ORIGIN, isHybridNative, KakeiboDevice } from '../native/runtime'
+import { APP_ORIGIN, isHybridAndroid, isHybridNative, KakeiboDevice } from '../native/runtime'
+import { gmailPush } from '../native/gmailPush'
 import { completeNativeLogin, nativeReturnId, openAccountInBrowser } from '../native/auth'
 import { widgetSnapshot } from '../native/widget'
 import type { Account } from '../types'
@@ -24,6 +25,7 @@ export function NativeIntegration() {
   const [tick, setTick] = useState(0)
   const [error, setError] = useState('')
   const accepting = useRef(false)
+  const launchHandled = useRef(false)
   useEffect(() => {
     if (!isHybridNative()) return
     let active = true
@@ -44,7 +46,7 @@ export function NativeIntegration() {
     const receive = (url: string) => {
       const id = nativeReturnId(url)
       if (id) void accept(id)
-      else if (/^kakeibo-native:\/\/(add-expense|withdrawals)\/?$/u.test(url)) {
+      else if (/^kakeibo-native:\/\/(add-expense|withdrawals|gmail-candidates)\/?$/u.test(url)) {
         window.dispatchEvent(new CustomEvent('kakeibo:native-shortcut', { detail: new URL(url).hostname }))
       }
     }
@@ -52,7 +54,11 @@ export function NativeIntegration() {
     const check = () => { void accept() }
     window.addEventListener('kakeibo:native-complete', check)
     const resumed = NativeApp.addListener('appStateChange', ({ isActive }) => { if (isActive) { setTick((t) => t + 1); void accept() } })
-    void NativeApp.getLaunchUrl().then((launch) => { if (launch) receive(launch.url) })
+    if (!launchHandled.current) void NativeApp.getLaunchUrl().then((launch) => {
+      if (!active || launchHandled.current) return
+      launchHandled.current = true
+      if (launch) receive(launch.url)
+    })
     const timer = window.setInterval(() => setTick((t) => t + 1), 60000)
     return () => { active = false; clearInterval(timer); window.removeEventListener('kakeibo:native-complete', check); void opened.then((h) => h.remove()); void resumed.then((h) => h.remove()) }
   }, [s.acceptSocialAccount])
@@ -77,6 +83,28 @@ export function NativeIntegration() {
     }).catch((err) => { if (active) setError(err instanceof Error ? err.message : '端末機能の更新に失敗しました') })
     return () => { active = false }
   }, [s.account?.uid, s.lastSync, s.cardWithdrawals, s.cardStatements, s.paymentMethods, s.syncError, tick])
+  useEffect(() => {
+    const account = s.account
+    if (!isHybridAndroid() || !account) return
+    let active = true
+    const refresh = () => {
+      void deviceQueue.then(async () => {
+        if (!active) return
+        await gmailPush.refresh(account)
+        if (active) window.dispatchEvent(new Event('kakeibo:gmail-push-state'))
+      }).catch(() => { /* Keep consent during network outages and retry when the app resumes. */ })
+    }
+    const token = KakeiboDevice.addListener('gmailPushRefresh', refresh)
+    const resumed = NativeApp.addListener('appStateChange', ({ isActive }) => { if (isActive) refresh() })
+    window.addEventListener('online', refresh)
+    refresh()
+    return () => {
+      active = false
+      window.removeEventListener('online', refresh)
+      void token.then((handle) => handle.remove())
+      void resumed.then((handle) => handle.remove())
+    }
+  }, [s.account?.uid, s.account?.token])
   useEffect(() => {
     if (!isHybridNative()) return
     const refresh = () => setTick((t) => t + 1)
@@ -127,7 +155,7 @@ export function NativeSettings() {
       await LocalNotifications.schedule({ notifications: [{ id: 41002, title: '家計簿 Native', body: '端末通知のテストです。金額や通知本文は含みません。', schedule: { at: new Date(Date.now() + 3000) } }] })
       setMessage('テスト通知を予約しました。OSの設定によって表示が遅れる場合があります。')
     })}>この端末で通知をテスト</Button>
-    <Typography variant="caption">Androidの定期処理は保存済み表示の更新・期限確認を行います。バックグラウンドでの常時同期や即時通知は保証しません。サーバーからのFCM／APNs Pushは未接続です。</Typography>
+    <Typography variant="caption">支払予定の通知には、最後にこの端末で同期した内容を使用します。</Typography>
     {message && <Notice tone="info">{message}</Notice>}
   </Stack>
 }

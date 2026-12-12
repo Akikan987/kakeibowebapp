@@ -16,6 +16,38 @@ import org.json.JSONObject;
 
 @CapacitorPlugin(name = "KakeiboDevice")
 public final class KakeiboDevicePlugin extends Plugin {
+    @Override public void load() {
+        super.load();
+        GmailPush.attach(this);
+    }
+
+    void notifyGmailTokenChanged() {
+        notifyListeners("gmailPushRefresh", new JSObject());
+    }
+
+    @PluginMethod public void getGmailPushStatus(PluginCall call) {
+        GmailPush.status(getContext(), call);
+    }
+    @PluginMethod public void prepareGmailPush(PluginCall call) {
+        GmailPush.prepare(getContext(), call);
+    }
+    @PluginMethod public void confirmGmailPush(PluginCall call) {
+        GmailPush.confirm(getContext(), call);
+    }
+    @PluginMethod public void clearGmailPush(PluginCall call) {
+        GmailPush.disable(getContext(), call);
+    }
+
+    @PluginMethod public void confirmEntry(PluginCall call) {
+        // Respect the user's device-wide touch feedback setting.
+        getActivity().runOnUiThread(() -> {
+            getBridge().getWebView().performHapticFeedback(Build.VERSION.SDK_INT >= 30
+                ? android.view.HapticFeedbackConstants.CONFIRM
+                : android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+            call.resolve();
+        });
+    }
+
     @PluginMethod public void setOwner(PluginCall call) {
         String owner = call.getString("owner");
         if (owner == null || !owner.matches("[A-Za-z0-9_-]{0,128}")) { call.reject("アカウントを確認できませんでした"); return; }
@@ -25,6 +57,7 @@ public final class KakeiboDevicePlugin extends Plugin {
 
     @PluginMethod public void clearPrivateData(PluginCall call) {
         synchronized (DeviceState.LOCK) {
+            GmailPush.clear(getContext());
             DeviceState.disable(getContext());
             new PrivateStore(getContext(), "widget").clear();
             DeviceState.preferences(getContext()).edit().remove("owner").putBoolean("show_amounts", false).commit();

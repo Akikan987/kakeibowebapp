@@ -35,6 +35,7 @@ final class DeviceState {
         synchronized (LOCK) {
             String hashed = value.isEmpty() ? "" : NotificationFilter.digest(value);
             if (hashed.equals(owner(context))) return;
+            GmailPush.clear(context);
             disable(context);
             new PrivateStore(context, "widget").clear();
             preferences(context).edit().putString("owner", hashed).putBoolean("show_amounts", false).commit();

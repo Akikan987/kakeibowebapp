@@ -66,6 +66,21 @@ async function request<T>(
   return (await res.json()) as T
 }
 
+const nativePushPath = '/integrations/native-push'
+
+export const nativePushStatus = (token: string, uid: string, deviceId: string) => {
+  const query = new URLSearchParams({ expectedUid: uid })
+  if (deviceId) query.set('deviceId', deviceId)
+  return request<{ configured: boolean; allowed: boolean; connected: boolean; discoveryEnabled: boolean; registered: boolean; registrationId: string }>(
+    `${nativePushPath}/status?${query}`, { token })
+}
+
+export const registerNativePush = (token: string, body: { expectedUid: string; deviceId: string; token: string; expectedRegistrationId?: string }) =>
+  request<{ ok: boolean; registrationId: string }>(`${nativePushPath}/subscription`, { method: 'PUT', token, body })
+
+export const unregisterNativePush = (token: string, uid: string, deviceId: string) =>
+  request<{ ok: boolean }>(`${nativePushPath}/subscription/${encodeURIComponent(deviceId)}?expectedUid=${encodeURIComponent(uid)}`, { method: 'DELETE', token })
+
 // ---------------- 認証 ----------------
 
 interface AuthRaw {

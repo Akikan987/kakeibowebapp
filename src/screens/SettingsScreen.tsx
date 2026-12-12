@@ -216,10 +216,9 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
         </>}
 
         {section === 'integrations' && <>
-          <NativeSettings />
-          <SectionHeader>取り込み</SectionHeader>
-          <FinancialImport key={s.account?.uid ?? 'offline'} onImport={onImport} />
           <GmailImport key={`gmail:${s.account?.uid ?? 'offline'}`} mode="settings" onImport={onImport} onOpenCandidates={onOpenGmailCandidates} />
+          <FinancialImport key={s.account?.uid ?? 'offline'} onImport={onImport} />
+          <NativeSettings />
         </>}
 
         {section === 'data' && <>

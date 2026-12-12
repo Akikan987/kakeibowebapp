@@ -19,7 +19,7 @@ import { isAndroidNative, nativeNotificationCommand } from './native/notificatio
 const BRAND_BLUE = '#0066CC'
 const THEME_STORAGE_KEY = 'kakeibo.theme'
 const LIGHT_BACKGROUND = '#F5F5F7'
-const DARK_BACKGROUND = '#101418'
+const DARK_BACKGROUND = '#091324'
 
 export type AppThemeMode = 'system' | 'light' | 'dark'
 
@@ -73,14 +73,14 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
       createTheme({
         palette: {
           mode: resolvedMode,
-          primary: { main: isDark ? '#8ABBFF' : BRAND_BLUE, contrastText: isDark ? '#102238' : '#FFFFFF' },
+          primary: { main: isDark ? '#91b7ff' : BRAND_BLUE, contrastText: isDark ? '#102238' : '#FFFFFF' },
           secondary: { main: '#625B71' },
           success: { main: isDark ? '#75CE91' : '#237B36' },
           error: { main: isDark ? '#FF8585' : '#C53333' },
           warning: { main: isDark ? '#FFBE70' : '#A85A00' },
-          text: isDark ? { primary: '#F5F5F7', secondary: '#ABB2BC' } : { primary: '#1D1D1F', secondary: '#68686E' },
+          text: isDark ? { primary: '#F5F5F7', secondary: '#b4c2d7' } : { primary: '#1D1D1F', secondary: '#68686E' },
           background: isDark
-            ? { default: DARK_BACKGROUND, paper: '#1C2026' }
+            ? { default: DARK_BACKGROUND, paper: '#101e33' }
             : { default: LIGHT_BACKGROUND, paper: '#FFFFFF' },
         },
         // Numeric sx radii are multiples of this value, not pixel values.

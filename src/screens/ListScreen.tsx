@@ -1,29 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
-import { IonAccordion, IonAccordionGroup, IonCheckbox, IonIcon, IonItem, IonLabel, IonList, IonSearchbar } from '@ionic/react'
-import { copyOutline, ellipsisVertical, filterOutline, returnUpBackOutline, trashOutline } from 'ionicons/icons'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { IonAccordion, IonAccordionGroup, IonCheckbox, IonIcon, IonItem, IonLabel, IonList } from '@ionic/react'
+import { closeOutline, copyOutline, ellipsisVertical, filterOutline, returnUpBackOutline, searchOutline, trashOutline } from 'ionicons/icons'
 import { RefundHistory, RefundModal } from '../components/Refunds'
 import { CardContent, Stack, Typography } from '@mui/material'
 import { LedgerIconButton } from '../components/LedgerControls'
 import { SelectField } from '../components/SelectField'
 import { Button, Card, Field, LargeTitle, Modal, MonthSwitcher, Screen, yen } from '../components/ui'
 import { useStore, type ExpenseDraft } from '../store'
-import { TYPE_EXPENSE, TYPE_INCOME, now, type Expense } from '../types'
-import { groupHistoryDays } from '../entries/history'
+import { TYPE_EXPENSE, TYPE_INCOME, type Expense } from '../types'
+import { entryFromExpense } from '../entries/fromExpense'
+import { filterHistoryEntries, groupHistoryDays, type HistoryFilters } from '../entries/history'
 import './ListScreen.css'
 
-type Filters = {
-  query: string
-  type: string
-  category: string
-  paymentMethodId: string
-  from: string
-  to: string
-  minAmount: string
-  maxAmount: string
-  splitOnly: boolean
-}
-
-const initialFilters: Filters = {
+const initialFilters: HistoryFilters = {
   query: '',
   type: '',
   category: '',
@@ -37,6 +26,8 @@ const initialFilters: Filters = {
 
 const PAGE_SIZE = 50
 const historyDate = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })
+const historyFullDate = new Intl.DateTimeFormat('ja-JP', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' })
+const filterDate = new Intl.DateTimeFormat('ja-JP', { year: 'numeric', month: 'numeric', day: 'numeric' })
 const historyTime = new Intl.DateTimeFormat('ja-JP', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
 
 export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
@@ -48,9 +39,10 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
   const [pendingDelete, setPendingDelete] = useState<Expense | null>(null)
   const pendingDeleteSplits = pendingDelete ? s.splitsOfExpense(pendingDelete.id) : []
   const [refundTarget, setRefundTarget] = useState<Expense | null>(null)
-  const [filters, setFilters] = useState<Filters>(initialFilters)
+  const [filters, setFilters] = useState<HistoryFilters>(initialFilters)
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [entryMenuId, setEntryMenuId] = useState<string | null>(null)
+  const searchInput = useRef<HTMLInputElement>(null)
   const menuExpense = entryMenuId ? s.expenses.find((expense) => expense.id === entryMenuId) : undefined
 
   const categories = useMemo(
@@ -58,123 +50,129 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
       .sort((a, b) => a.localeCompare(b, 'ja')),
     [s.expenses],
   )
-  const monthExpenses = useMemo(() => {
-    const monthStartMillis = new Date(s.month.year, s.month.month - 1, 1).getTime()
-    const monthEndMillis = new Date(s.month.year, s.month.month, 1).getTime()
-    return s.expenses.filter(({ purchasedAtMillis }) => purchasedAtMillis >= monthStartMillis && purchasedAtMillis < monthEndMillis)
-  }, [s.expenses, s.month.year, s.month.month])
-
-  const filteredExpenses = useMemo(() => {
-    const query = filters.query.trim().toLocaleLowerCase('ja-JP')
-    const fromMillis = filters.from ? new Date(`${filters.from}T00:00:00`).getTime() : 0
-    const toMillis = filters.to ? new Date(`${filters.to}T23:59:59.999`).getTime() : Number.MAX_SAFE_INTEGER
-    const minAmount = filters.minAmount === '' ? 0 : Number(filters.minAmount)
-    const maxAmount = filters.maxAmount === '' ? Number.MAX_SAFE_INTEGER : Number(filters.maxAmount)
-    return monthExpenses.filter((expense) => {
-      const searchable = `${expense.title} ${expense.category} ${s.paymentMethodName(expense.paymentMethodId)}`
-        .toLocaleLowerCase('ja-JP')
-      if (query && !searchable.includes(query)) return false
-      if (filters.type && expense.type !== filters.type) return false
-      if (filters.category && expense.category !== filters.category) return false
-      if (filters.paymentMethodId && expense.paymentMethodId !== filters.paymentMethodId) return false
-      if (expense.purchasedAtMillis < fromMillis || expense.purchasedAtMillis > toMillis) return false
-      if (expense.amountYen < minAmount || expense.amountYen > maxAmount) return false
-      if (filters.splitOnly && s.splitSumOf(expense.id) <= 0) return false
-      return true
-    })
-  }, [filters, monthExpenses, s])
-  const visibleExpenses = filteredExpenses.slice(0, visibleCount)
-  const remainingCount = filteredExpenses.length - visibleExpenses.length
+  const filteredExpenses = useMemo(
+    () => filterHistoryEntries(s.expenses, s.month, filters, s.paymentMethodName, s.splitSumOf),
+    [s.expenses, s.month, filters, s.paymentMethodName, s.splitSumOf],
+  )
+  const shownCount = Math.min(filteredExpenses.length, visibleCount)
+  const remainingCount = filteredExpenses.length - shownCount
   const historyDays = useMemo(() => groupHistoryDays(filteredExpenses, s.netAmount, visibleCount), [filteredExpenses, s.netAmount, visibleCount])
+  const hasDateRange = !!(filters.from || filters.to)
+  const defaultPeriod = hasDateRange ? null : `${s.month.year}-${s.month.month}`
+  const dayFormat = hasDateRange ? historyFullDate : historyDate
+  const invalidDateRange = !!(filters.from && filters.to && filters.from > filters.to)
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE)
     setEntryMenuId(null)
-  }, [filters, s.month.year, s.month.month])
+  }, [defaultPeriod])
   useEffect(() => { if (!menuExpense) setEntryMenuId(null) }, [menuExpense])
 
+  const updateFilters = (changes: Partial<HistoryFilters>) => {
+    setFilters((current) => ({ ...current, ...changes }))
+    setVisibleCount(PAGE_SIZE)
+    setEntryMenuId(null)
+  }
   const activeFilterCount = Object.entries(filters)
-    .filter(([, value]) => value !== '' && value !== false).length
+    .filter(([, value]) => typeof value === 'string' ? value.trim() : value).length
 
-  const draftOf = (expense: Expense, duplicate = false): ExpenseDraft => ({
-    cashAccountId: duplicate ? undefined : expense.cashAccountId ?? '',
-    editingId: duplicate ? null : expense.id,
-    type: expense.type,
-    title: expense.title,
-    amountYen: String(expense.amountYen),
-    category: expense.category,
-    purchasedAtMillis: duplicate ? now() : expense.purchasedAtMillis,
-    source: duplicate ? 'manual' : expense.source,
-    paymentMethodId: expense.paymentMethodId,
-    splits: s.splitsOfExpense(expense.id)
-      .map((split) => ({ memberId: split.memberId, amount: String(split.amountYen) })),
-  })
+  const draftOf = (expense: Expense, duplicate = false) =>
+    entryFromExpense(expense, s.splitsOfExpense(expense.id), duplicate)
 
   return (
     <Screen>
       <LargeTitle>履歴</LargeTitle>
-      <MonthSwitcher year={s.month.year} month={s.month.month} onPrevious={s.prevMonth} onNext={s.nextMonth} sx={{ mb: 2 }} />
-      {monthExpenses.length > 0 && <>
-        <IonSearchbar
-          className="history-search"
-          value={filters.query}
-          onIonInput={(event) => setFilters((current) => ({ ...current, query: event.detail.value ?? '' }))}
-          aria-label="明細を検索"
-          placeholder="店名・品目・決済方法を検索"
-        />
+      <MonthSwitcher year={s.month.year} month={s.month.month} onPrevious={s.prevMonth} onNext={s.nextMonth} sx={{ mb: 1.5 }} />
+      <section className="history-controls" aria-label="明細の検索と絞り込み">
+        <form className="history-search" role="search" onSubmit={(event) => {
+          event.preventDefault()
+          searchInput.current?.blur()
+        }}>
+          <IonIcon icon={searchOutline} aria-hidden="true" />
+          <input
+            ref={searchInput}
+            type="search"
+            value={filters.query}
+            onChange={(event) => updateFilters({ query: event.target.value })}
+            aria-label="明細を検索"
+            placeholder="店名・品目・決済方法を検索"
+            enterKeyHint="search"
+            autoComplete="off"
+          />
+          {filters.query && <LedgerIconButton
+            label="検索語をクリア"
+            icon={closeOutline}
+            onClick={() => { updateFilters({ query: '' }); searchInput.current?.focus() }}
+          />}
+        </form>
+        {hasDateRange && !invalidDateRange && (
+          <p className="history-period">
+            明細の表示期間 {filters.from && filterDate.format(new Date(`${filters.from}T00:00:00`))}
+            {' 〜 '}
+            {filters.to && filterDate.format(new Date(`${filters.to}T00:00:00`))}
+          </p>
+        )}
         <IonAccordionGroup className="history-filters">
-          <IonAccordion value="filters" toggleIcon={filterOutline}>
+          <IonAccordion value="filters">
             <IonItem slot="header" lines="none" className="history-filter-header">
+              <IonIcon slot="start" icon={filterOutline} aria-hidden="true" />
               <IonLabel>
                 <strong>絞り込み{activeFilterCount > 0 && `（${activeFilterCount}件指定）`}</strong>
                 <span>
                   {remainingCount > 0
-                    ? `${filteredExpenses.length}件中 ${visibleExpenses.length}件表示`
+                    ? `${filteredExpenses.length}件中 ${shownCount}件表示`
                     : `${filteredExpenses.length}件表示`}
                 </span>
               </IonLabel>
             </IonItem>
             <Stack slot="content" spacing={1.5} sx={{ p: 1.5 }}>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                <SelectField label="種類" value={filters.type} onChange={(type) => setFilters({ ...filters, type })}>
+                <SelectField label="種類" value={filters.type} onChange={(type) => updateFilters({ type })}>
                   <option value="">すべて</option>
                   <option value={TYPE_EXPENSE}>支出</option>
                   <option value={TYPE_INCOME}>収入</option>
                 </SelectField>
-                <SelectField label="品目" value={filters.category} onChange={(category) => setFilters({ ...filters, category })}>
+                <SelectField label="品目" value={filters.category} onChange={(category) => updateFilters({ category })}>
                   <option value="">すべて</option>
                   {categories.map((category) => <option key={category} value={category}>{category}</option>)}
                 </SelectField>
               </Stack>
-              <SelectField label="決済方法" value={filters.paymentMethodId} onChange={(paymentMethodId) => setFilters({ ...filters, paymentMethodId })}>
+              <SelectField label="決済方法" value={filters.paymentMethodId} onChange={(paymentMethodId) => updateFilters({ paymentMethodId })}>
                 <option value="">すべて</option>
                 {s.paymentMethods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}
               </SelectField>
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                <Field label="開始日" type="date" value={filters.from} onChange={(event) => setFilters({ ...filters, from: event.target.value })} />
-                <Field label="終了日" type="date" value={filters.to} onChange={(event) => setFilters({ ...filters, to: event.target.value })} />
+                <Field label="開始日" type="date" value={filters.from} onChange={(event) => updateFilters({ from: event.target.value })} />
+                <Field
+                  label="終了日"
+                  type="date"
+                  value={filters.to}
+                  error={invalidDateRange}
+                  helperText={invalidDateRange ? '開始日以降の日付を指定してください' : undefined}
+                  onChange={(event) => updateFilters({ to: event.target.value })}
+                />
               </Stack>
               <Stack direction="row" spacing={1.5}>
-                <Field onCalculate={(value) => setFilters({ ...filters, minAmount: value })} label="最低金額" type="number" value={filters.minAmount} onChange={(event) => setFilters({ ...filters, minAmount: event.target.value })} />
-                <Field onCalculate={(value) => setFilters({ ...filters, maxAmount: value })} label="最高金額" type="number" value={filters.maxAmount} onChange={(event) => setFilters({ ...filters, maxAmount: event.target.value })} />
+                <Field onCalculate={(value) => updateFilters({ minAmount: value })} label="最低金額" type="number" value={filters.minAmount} onChange={(event) => updateFilters({ minAmount: event.target.value })} />
+                <Field onCalculate={(value) => updateFilters({ maxAmount: value })} label="最高金額" type="number" value={filters.maxAmount} onChange={(event) => updateFilters({ maxAmount: event.target.value })} />
               </Stack>
-              <IonCheckbox className="history-split-only" labelPlacement="end" checked={filters.splitOnly} onIonChange={(event) => setFilters({ ...filters, splitOnly: event.detail.checked })}>
+              <IonCheckbox className="history-split-only" labelPlacement="end" checked={filters.splitOnly} onIonChange={(event) => updateFilters({ splitOnly: event.detail.checked })}>
                 割り勘がある明細だけ
               </IonCheckbox>
-              {activeFilterCount > 0 && <Button variant="outline" onClick={() => setFilters(initialFilters)}>絞り込みを解除</Button>}
+              {activeFilterCount > 0 && <Button variant="outline" onClick={() => updateFilters(initialFilters)}>絞り込みを解除</Button>}
             </Stack>
           </IonAccordion>
         </IonAccordionGroup>
-      </>}
+      </section>
 
-      {monthExpenses.length === 0 ? (
+      {filteredExpenses.length === 0 && activeFilterCount === 0 ? (
         <Card sx={{ mt: 2 }}>
           <CardContent>
             <Stack spacing={1.5} alignItems="flex-start">
               <Typography component="h2" variant="subtitle1" fontWeight={700}>
                 {s.expenses.length > 0 ? 'この月はまだ明細がありません' : 'まだ明細がありません'}
               </Typography>
-              <Button onClick={onAddExpense} sx={{ width: 'auto', minHeight: 44 }}>最初の支出を記録する</Button>
+              <Button onClick={onAddExpense} sx={{ width: 'auto', minHeight: 44 }}>支出を記録</Button>
             </Stack>
           </CardContent>
         </Card>
@@ -184,8 +182,8 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
             <Card sx={{ mt: 1 }}>
               <CardContent>
                 <Stack spacing={1.5} alignItems="flex-start">
-                  <Typography color="text.secondary">この月に条件と一致する明細はありません</Typography>
-                  <Button variant="outline" onClick={() => setFilters(initialFilters)} sx={{ width: 'auto', minHeight: 44 }}>条件をクリア</Button>
+                  <Typography color="text.secondary">条件に一致する明細はありません</Typography>
+                  <Button variant="outline" onClick={() => updateFilters(initialFilters)} sx={{ width: 'auto', minHeight: 44 }}>条件をクリア</Button>
                 </Stack>
               </CardContent>
             </Card>
@@ -193,20 +191,17 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
             <Stack spacing={0.75} sx={{ mt: 1 }}>
               {historyDays.map((day) => (
                 <Card key={day.dateMillis}>
-                  {day.expenses.length > 1 && <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1} useFlexGap flexWrap="wrap" sx={{ px: 2, py: 0.5, bgcolor: 'action.hover' }}>
-                    <Typography component="h2" variant="subtitle2" fontWeight={700}>
-                      {historyDate.format(day.dateMillis)}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                  <div className="history-day-heading">
+                    <h2>{dayFormat.format(day.dateMillis)}</h2>
+                    {day.expenses.length > 1 && <span>
                       {day.hasExpense ? `本人負担（返金前） ${yen(day.expenseTotal)}` : `収入 ${yen(day.incomeTotal)}`}
-                    </Typography>
-                  </Stack>}
-                  <IonList className="history-list" role="list" aria-label={historyDate.format(day.dateMillis)}>
+                    </span>}
+                  </div>
+                  <IonList className="history-list" role="list" aria-label={dayFormat.format(day.dateMillis)}>
                     {day.expenses.map((expense) => {
                       const isIncome = expense.type === TYPE_INCOME
                       const split = s.splitSumOf(expense.id)
                       const details = [
-                        day.expenses.length === 1 && historyDate.format(day.dateMillis),
                         expense.category,
                         !isIncome && s.paymentMethodName(expense.paymentMethodId),
                         split > 0 && `本人 ${yen(s.netAmount(expense))}（割り勘 ${yen(split)}）`,

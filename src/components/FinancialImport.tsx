@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { IonChip, IonTextarea } from '@ionic/react'
 import { Box, CardContent, Stack, Typography } from '@mui/material'
-import { Button, Notice, Card, Field, Modal, SectionHeader, yen } from './ui'
+import { Button, Notice, Card, Field, Modal, yen } from './ui'
 import { SelectField } from './SelectField'
 import { parseSmbcMessage, matchSmbcPayment, type FinancialMessageCandidate, type FinancialMessageInput } from '../imports/smbc'
 import { financialMessageSource } from '../imports/source'
@@ -122,12 +122,7 @@ export function FinancialImport({ onImport }: { onImport: (draft: ExpenseDraft, 
   const ready = candidate?.kind === 'card_usage' && candidate.amountYen !== null && !!candidate.purchasedAtMillis && !!candidate.merchant
 
   return <>
-    <SectionHeader>メール・通知から入力</SectionHeader>
-    <Card><CardContent><Stack spacing={1.5}>
-      <Typography variant="body2">三井住友カードの利用通知から日時・利用先・金額を読み取り、確認して記録できます。</Typography>
-      <Button variant="outline" onClick={() => void show()}>メール・通知を取り込む</Button>
-      <Typography variant="caption" color="text.secondary">本文の貼り付けはWebでも利用可能です。通知読み取りはAndroidアプリ版で別途許可が必要です。Gmailの自動確認は下のGmail連携から設定できます。</Typography>
-    </Stack></CardContent></Card>
+    <Button variant="outline" onClick={() => void show()}>メール・通知を手動で取り込む</Button>
     {open && <Modal title="メール・通知から入力" onClose={close}>
       <Stack spacing={2.5}>
         <Notice tone="info">本文の解析はこの端末で行い、外部AIへ送りません。明細の保存までは家計簿に追加しません。メール送信元の真正性は保証できないため、元の明細も確認してください。</Notice>

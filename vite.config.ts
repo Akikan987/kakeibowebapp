@@ -6,7 +6,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 const buildId = Date.now().toString(36)
 
 function screenAssetManifest(): Plugin {
-  const orderedScreens = ['AddScreen', 'ListScreen', 'PlanningScreen', 'SplitScreen', 'SettingsScreen', 'PaymentsScreen']
+  const orderedScreens = ['AddScreen', 'ScheduleScreen', 'ListScreen', 'PlanningScreen', 'SplitScreen', 'SettingsScreen', 'PaymentsScreen']
   return {
     name: 'screen-asset-manifest',
     apply: 'build',
@@ -114,7 +114,7 @@ export default defineConfig(({ mode }) => ({
         clientsClaim: false,
         importScripts: ['/push-events.js'],
         // アプリ本体（HTML/JS/CSS/アイコン）を端末に保存し、サーバーが止まっていても起動できるようにする
-        globPatterns: ['**/*.{js,css,html,svg,png}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp}'],
         // manifestはプラグインが改訂番号付きで追加するため、globでの重複登録を避ける
         globIgnores: ['pr/**/*', 'downloads/**/*', '.well-known/**/*', 'og.png', 'manifest.webmanifest'],
         // 未知のURLは index.html を返す（SPA）。ただしAPIは除く。
