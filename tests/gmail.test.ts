@@ -51,6 +51,7 @@ test('Gmail payment mismatch applies only to card usage candidates', () => {
 test('Gmail candidates validate bounded transaction-only shapes and identifiers', () => {
   const item = { id: 'candidate-1', candidate, createdAt: 1 }
   assert.deepEqual(gmailCandidates({ items: [item] }), [item])
+  assert.throws(() => gmailCandidates({ items: [item, { ...item, createdAt: 2 }] }))
   assert.throws(() => gmailCandidates({ items: [{ ...item, id: '../another' }] }))
   assert.throws(() => gmailCandidates({ items: [{ ...item, candidate: { ...candidate, amountYen: -1 } }] }))
   assert.throws(() => gmailCandidates({ items: [{ ...item, candidate: { ...candidate, purchasedAtMillis: Infinity } }] }))

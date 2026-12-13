@@ -24,7 +24,7 @@ export function AccountsPanel() {
     document.addEventListener('visibilitychange', refresh)
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refresh) }
   }, [])
-  const ledgers = useMemo(() => new Map(s.cashAccounts.map((row) => [row.id, accountLedger(row, s.expenses, s.prepaidCharges, s.cardStatements, s.accountTransfers, s.expenseRefunds, Math.max(timestamp, Date.now()))])), [s.cashAccounts, s.expenses, s.prepaidCharges, s.cardStatements, s.accountTransfers, s.expenseRefunds, timestamp])
+  const ledgers = useMemo(() => new Map(s.cashAccounts.map((row) => [row.id, accountLedger(row, s.expenses, s.prepaidCharges, s.cardStatements, s.accountTransfers, s.expenseRefunds, Math.max(timestamp, Date.now()), s.settlements)])), [s.cashAccounts, s.expenses, s.prepaidCharges, s.cardStatements, s.accountTransfers, s.expenseRefunds, s.settlements, timestamp])
   const selected = s.cashAccounts.find((row) => row.id === detail)
   const ledger = detail ? ledgers.get(detail) : undefined
   const upcoming = paymentOverview(buildWithdrawalSchedule(s.cardWithdrawals, s.cardStatements, s.paymentMethods), timestamp).upcoming
@@ -32,7 +32,7 @@ export function AccountsPanel() {
   const name = (id: string) => s.cashAccounts.find((row) => row.id === id)?.name ?? '不明な口座'
   return <>
     <SectionHeader>口座・財布（手動管理）</SectionHeader>
-    <Typography variant="caption" color="text.secondary">銀行から取得した残高ではありません。開始日時以降の記録から計算します。未指定の入出金・手数料・割り勘の受け渡しは別途記録が必要です。</Typography>
+    <Typography variant="caption" color="text.secondary">銀行から取得した残高ではありません。開始日時以降の記録から計算します。口座を指定した割り勘の受け取りも反映します。未指定の入出金や手数料は別途記録してください。</Typography>
     <Stack spacing={1} sx={{ mt: 1 }}>{s.cashAccounts.map((row) => {
       const balance = ledgers.get(row.id)!.balance
       const end = new Date(timestamp); end.setHours(0, 0, 0, 0); end.setDate(end.getDate() + 30)

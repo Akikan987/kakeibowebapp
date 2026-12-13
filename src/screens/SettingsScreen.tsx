@@ -7,6 +7,7 @@ import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded'
 import { Box, CardContent, Stack, Typography } from '@mui/material'
 import { Button, Card, Divider, Field, LargeTitle, Modal, Screen, SectionHeader, formatDateTime } from '../components/ui'
 import { NavigationRow, SectionPageHeader, useSectionNavigation } from '../components/SectionNavigation'
+import { BackupImport } from '../components/BackupImport'
 import { AccountSecurity } from '../components/AccountSecurity'
 import { refreshAppShell, storageStatus } from '../offline'
 import { useStore } from '../store'
@@ -51,7 +52,6 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
   const [newCategory, setNewCategory] = useState('')
   const [renameTarget, setRenameTarget] = useState<Category | null>(null)
   const [renameText, setRenameText] = useState('')
-  const fileRef = useRef<HTMLInputElement>(null)
   const avatarRef = useRef<HTMLInputElement>(null)
   const [avatarBusy, setAvatarBusy] = useState(false)
   const [nameDialogOpen, setNameDialogOpen] = useState(false)
@@ -66,7 +66,6 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
   const [deletePassword, setDeletePassword] = useState('')
   const [deleteConfirmation, setDeleteConfirmation] = useState('')
   const [deleteBusy, setDeleteBusy] = useState(false)
-  const replaceRef = useRef(false)
   const [storage, setStorage] = useState<{ persisted: boolean; usageMb: number | null } | null>(null)
   const [appUpdateBusy, setAppUpdateBusy] = useState(false)
   const [appUpdateError, setAppUpdateError] = useState('')
@@ -238,14 +237,12 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>画面が古い・表示がおかしいときに、アプリ本体だけを再取得します。ログイン情報と家計簿データは削除しません。</Typography>
             {appUpdateError && <Typography variant="caption" color="error.main" sx={{ display: 'block', mt: 1 }}>{appUpdateError}</Typography>}
           </CardContent></Card>
-          <SectionHeader>データ（収入・支出のバックアップ）</SectionHeader>
+          <SectionHeader>家計簿のバックアップ</SectionHeader>
           <Card><IonList className="settings-list">
             <IonItem button detail onClick={s.exportCsv}><IonLabel>CSVファイルにエクスポート</IonLabel></IonItem>
             <IonItem button detail onClick={s.exportJson}><IonLabel>JSONバックアップをエクスポート</IonLabel></IonItem>
-            <IonItem button detail onClick={() => { replaceRef.current = false; fileRef.current?.click() }}><IonLabel>JSONをインポート（追加）</IonLabel></IonItem>
-            <IonItem button detail lines="none" onClick={() => { replaceRef.current = true; fileRef.current?.click() }}><IonLabel>JSONをインポート（全置換）</IonLabel></IonItem>
+            <BackupImport key={s.account?.uid ?? "guest"} />
           </IonList></Card>
-          <input ref={fileRef} type="file" accept="application/json" hidden onChange={async (event) => { const file = event.target.files?.[0]; if (file) await s.importJson(file, replaceRef.current); event.target.value = '' }} />
         </>}
 
         {section === 'security' && s.account?.token && <AccountSecurity key={s.account.uid} token={s.account.token} />}

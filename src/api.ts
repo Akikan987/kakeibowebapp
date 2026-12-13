@@ -381,12 +381,14 @@ const settlementOut = (s: Settlement): Raw => ({
   member_id: s.memberId,
   amount_yen: s.amountYen,
   date_millis: s.dateMillis,
+  ...(s.cashAccountId !== undefined ? { cash_account_id: s.cashAccountId } : {}),
 })
 const settlementIn = (r: Raw): Settlement => ({
   ...baseIn(r),
   memberId: String(r.member_id ?? ''),
   amountYen: Number(r.amount_yen ?? 0),
   dateMillis: Number(r.date_millis ?? 0),
+  ...(r.cash_account_id !== undefined ? { cashAccountId: String(r.cash_account_id ?? '') } : {}),
 })
 
 const paymentTypeIn = (value: unknown): PaymentType => {
@@ -507,7 +509,21 @@ export async function apiSync(
   since: number,
   local: SyncTables,
   expectedUid = '',
+  settlementAccountsVerified = false,
 ): Promise<SyncResult> {
+  const linked = local.settlements.some(row => !row.deleted && row.cashAccountId)
+  const checkSupport = (res: Raw) => {
+    if (linked && res.settlement_accounts_version !== 1) {
+      throw new ApiError(409, '割り勘の受取口座に対応したサーバーへの更新が必要です。端末の記録は保持しています')
+    }
+  }
+  // A guest ledger may already contain linked receipts on first login.
+  // Do not send linked records to an older server that would silently drop the destination.
+  if (linked && !settlementAccountsVerified) {
+    checkSupport(await request<Raw>('/sync', { method: 'POST', token, body: {
+      since: Number.MAX_SAFE_INTEGER, expected_uid: expectedUid, changes: {},
+    } }))
+  }
   const body = {
     since,
     expected_uid: expectedUid,
@@ -532,6 +548,7 @@ export async function apiSync(
     },
   }
   const res = await request<Raw>('/sync', { method: 'POST', body, token })
+  checkSupport(res)
   const ch = (res.changes ?? {}) as Record<string, Raw[]>
   if ((local.cashAccounts.length || local.accountTransfers.length || local.expenseRefunds.length) &&
     ['cash_accounts', 'account_transfers', 'expense_refunds'].some((table) => !Array.isArray(ch[table]))) {
@@ -546,6 +563,7 @@ export async function apiSync(
   }))
   return {
     serverTime: Number(res.server_time ?? 0),
+    settlementAccountsSupported: res.settlement_accounts_version === 1,
     invitations: ((res.invitations ?? []) as Raw[]).map((r): SplitInvitation => ({ id: String(r.id), memberId: String(r.member_id), direction: r.direction === 'incoming' ? 'incoming' : 'outgoing', nickname: String(r.nickname), status: r.status as SplitInvitation['status'], legacy: r.legacy === true, updatedAt: Number(r.updated_at) })),
     changes: {
       cashAccounts: (ch.cash_accounts ?? []).map(cashAccountIn),

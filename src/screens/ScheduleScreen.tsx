@@ -1,9 +1,10 @@
 import { useEffect, useId, useMemo, useState } from 'react'
 import { IonIcon } from '@ionic/react'
-import { alertCircleOutline, calendarOutline, chevronBack, chevronForward, peopleOutline, pieChartOutline, walletOutline } from 'ionicons/icons'
-import { Screen, yen } from '../components/ui'
+import { alertCircleOutline, basketOutline, calendarOutline, chevronBack, chevronForward, peopleOutline, pieChartOutline, walletOutline } from 'ionicons/icons'
+import { Button, Screen, yen } from '../components/ui'
 import { buildAccountForecast } from '../domain/accountForecast'
 import { useStore } from '../store'
+import { PurchaseSimulationDialog } from './PurchaseSimulationDialog'
 import './ScheduleScreen.css'
 
 interface ScheduleScreenProps {
@@ -81,9 +82,10 @@ function ForecastEntries({ entries, names }: { entries: Forecast['events']; name
 }
 
 export function ScheduleScreen({ onSplit, onWallet, onPlanning, compact = false }: ScheduleScreenProps) {
-  const { cashAccounts, expenses, prepaidCharges, cardStatements, accountTransfers, expenseRefunds, cardWithdrawals, paymentMethods } = useStore()
+  const { cashAccounts, expenses, prepaidCharges, cardStatements, accountTransfers, expenseRefunds, cardWithdrawals, paymentMethods, settlements } = useStore()
   const [timestamp, setTimestamp] = useState(Date.now)
   const [monthIndex, setMonthIndex] = useState<number>()
+  const [simulationOpen, setSimulationOpen] = useState(false)
   useEffect(() => {
     const refresh = () => setTimestamp(Date.now())
     const timer = window.setInterval(refresh, 60_000)
@@ -101,9 +103,9 @@ export function ScheduleScreen({ onSplit, onWallet, onPlanning, compact = false 
   const year = Math.floor(selectedMonth / 12)
   const month = selectedMonth % 12
   const forecast = useMemo(() => buildAccountForecast({
-    cashAccounts, expenses, prepaidCharges, cardStatements, accountTransfers, expenseRefunds, cardWithdrawals, paymentMethods,
+    cashAccounts, expenses, prepaidCharges, cardStatements, accountTransfers, expenseRefunds, cardWithdrawals, paymentMethods, settlements,
   }, asOf, year, month), [
-    cashAccounts, expenses, prepaidCharges, cardStatements, accountTransfers, expenseRefunds, cardWithdrawals, paymentMethods, asOf, year, month,
+    cashAccounts, expenses, prepaidCharges, cardStatements, accountTransfers, expenseRefunds, cardWithdrawals, paymentMethods, settlements, asOf, year, month,
   ])
   const names = new Map(cashAccounts.filter((account) => !account.deleted).map((account) => [account.id, account.name]))
   const missingAccountCount = forecast.events.filter((entry) => entry.accountId === undefined).length
@@ -149,6 +151,11 @@ export function ScheduleScreen({ onSplit, onWallet, onPlanning, compact = false 
         </div>}
         {compact ? <details className="money-schedule__detail"><summary>口座ごとの内訳</summary>{breakdown}<p className="money-schedule__subtle">手入力の残高・入出金とカード請求に基づく見込みです。</p></details> : <div className="money-schedule__breakdown"><h3>口座ごとの内訳</h3>{breakdown}</div>}
         {!compact && <p className="money-schedule__subtle">開始時点 → 月末の見込み。手入力の残高・入出金と、確定・見込みのカード引き落としから日ごとに計算します。</p>}
+        <Button variant="outline" aria-haspopup="dialog" size="small"
+          startIcon={<IonIcon icon={basketOutline} aria-hidden="true" />}
+          sx={{ mt: 1.25, width: 'auto', maxWidth: '100%' }} onClick={() => setSimulationOpen(true)}>
+          買い物シミュレーション
+        </Button>
       </>}
     </div>
 
@@ -172,6 +179,7 @@ export function ScheduleScreen({ onSplit, onWallet, onPlanning, compact = false 
     {!compact && <nav aria-label="お金の管理" className="money-schedule__links">{links.map(({ icon, label, action }) => <button key={label} type="button" onClick={action}>
       <IonIcon icon={icon} aria-hidden="true" /><span>{label}</span><IonIcon className="money-schedule__chevron" icon={chevronForward} aria-hidden="true" />
     </button>)}</nav>}
+    {simulationOpen && <PurchaseSimulationDialog forecast={forecast} hideAmounts={localStorage.getItem('kakeibo:hide-overview') === '1'} onClose={() => setSimulationOpen(false)} />}
   </section>
 
   return compact ? content : <Screen>{content}</Screen>

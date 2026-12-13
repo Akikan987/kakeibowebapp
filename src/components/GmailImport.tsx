@@ -7,11 +7,12 @@ import { emptyDraft, useStore, type ExpenseDraft } from '../store'
 import { PAYMENT_TYPE_LABELS, TYPE_EXPENSE } from '../types'
 import { matchSmbcPayment } from '../imports/smbc'
 import { financialMessageSource } from '../imports/source'
-import { GmailAccountChangedError, GMAIL_CONNECTIONS_URL, GMAIL_MERCHANT_LIMIT, gmailAiStatusSummary, gmailCandidateAction, gmailCandidates, gmailCardReviewDetails, gmailCheckRecovery, gmailDateToInput, gmailDisconnectOutcome, gmailPaymentOptions, gmailPaymentTypeMismatch, gmailRequest, googleAuthorizationUrl, pushApplicationKey, pushDeviceId, reviewGmailCandidate, sendPushTest, type GmailCandidate, type GmailDisconnectOutcome, type GmailStatus } from '../imports/gmail'
+import { GmailAccountChangedError, GMAIL_CONNECTIONS_URL, GMAIL_MERCHANT_LIMIT, gmailAiStatusSummary, gmailCandidates, gmailCardReviewDetails, gmailCheckRecovery, gmailDateToInput, gmailDisconnectOutcome, gmailPaymentOptions, gmailPaymentTypeMismatch, gmailRequest, googleAuthorizationUrl, pushApplicationKey, pushDeviceId, reviewGmailCandidate, sendPushTest, type GmailCandidate, type GmailDisconnectOutcome, type GmailStatus } from '../imports/gmail'
 import { isAndroidNative } from '../native/notifications'
 import { isHybridAndroid, isHybridNative } from '../native/runtime'
 import { NativeBrowserAccountButton } from './NativeIntegration'
 import { AndroidGmailPush } from './AndroidGmailPush'
+import { GmailCandidatesPanel, gmailCandidateKindLabels } from './GmailCandidatesPanel'
 import './IntegrationControls.css'
 
 function GmailSettingsDetails({ title, status, children }: { title: string; status?: string; children: ReactNode }) {
@@ -55,10 +56,15 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
   const [pushReady, setPushReady] = useState(false)
   const [pushSubscribed, setPushSubscribed] = useState(false)
   const generation = useRef(0)
+  const latestRefresh = useRef(0)
+  const actionRunning = useRef(false)
+  const statusSession = useRef<{ uid: string; token: string } | null>(null)
   const [accountChanged, setAccountChanged] = useState(false)
   useEffect(() => () => { generation.current += 1 }, [])
   useEffect(() => {
     generation.current += 1
+    actionRunning.current = false
+    statusSession.current = null
     setAccountChanged(false)
     setStatus(null); setItems([]); setSelected(null); setDisconnectOutcome(null)
     setStatusError(false); setStatusLoading(!!token); setError(''); setNotice(''); setBusy(false)
@@ -67,6 +73,8 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
 
   const hideStaleAccount = () => {
     generation.current += 1
+    actionRunning.current = false
+    statusSession.current = null
     setAccountChanged(true)
     setStatus(null)
     setItems([])
@@ -75,37 +83,41 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
     setBusy(false)
   }
   const refresh = async (current = generation.current) => {
-    if (!token) return
-    if (current === generation.current) { setStatusLoading(true); setStatusError(false) }
+    if (!s.account || current !== generation.current) return
+    const account = s.account
+    const requestId = ++latestRefresh.current
+    const refreshIsCurrent = () => current === generation.current && requestId === latestRefresh.current
+    setStatusLoading(true); setStatusError(false)
     try {
-      const value = await gmailRequest<GmailStatus>(s.account, 'gmail/status')
-      if (current !== generation.current) return
+      const value = await gmailRequest<GmailStatus>(account, 'gmail/status')
+      if (!refreshIsCurrent()) return
+      statusSession.current = account
       setStatus(value)
-      if (value.restricted) setSelected(null)
-      const rows = mode === 'candidates' && value.connected && !value.restricted ? gmailCandidates(await gmailRequest(s.account, 'gmail/candidates')) : []
-      if (current !== generation.current) return
+      if (value.restricted || !value.connected) setSelected(null)
+      const rows = mode === 'candidates' && value.connected && !value.restricted ? gmailCandidates(await gmailRequest(account, 'gmail/candidates')) : []
+      if (!refreshIsCurrent()) return
       setItems(rows)
       return value
     } catch (err) {
-      if (current === generation.current) {
+      if (refreshIsCurrent()) {
         if (err instanceof GmailAccountChangedError) hideStaleAccount()
         else setStatusError(true)
       }
       throw err
     } finally {
-      if (current === generation.current) setStatusLoading(false)
+      if (refreshIsCurrent()) setStatusLoading(false)
     }
   }
   useEffect(() => {
     if (token) void refresh().catch(() => { /* An explicit refresh surfaces connection errors. */ })
-    const connected = () => { if (token) void refresh().catch(() => { /* Manual refresh remains available. */ }) }
+    const connected = () => { if (token && !actionRunning.current) void refresh().catch(() => { /* Manual refresh remains available. */ }) }
     window.addEventListener('kakeibo:gmail-connected', connected)
     return () => window.removeEventListener('kakeibo:gmail-connected', connected)
   }, [token, s.account?.uid])
   useEffect(() => {
     if (mode !== 'candidates' || !token) return
     const refreshWhenVisible = () => {
-      if (document.visibilityState === 'visible') void refresh().catch(() => { /* The candidate screen shows refresh errors. */ })
+      if (document.visibilityState === 'visible' && !actionRunning.current) void refresh().catch(() => { /* The candidate screen shows refresh errors. */ })
     }
     window.addEventListener('focus', refreshWhenVisible)
     document.addEventListener('visibilitychange', refreshWhenVisible)
@@ -126,6 +138,8 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
   }, [mode, token, native])
 
   const run = async (operation: () => Promise<void>) => {
+    if (actionRunning.current) return
+    actionRunning.current = true
     const current = generation.current
     setBusy(true); setError(''); setNotice('')
     try { await operation() }
@@ -135,7 +149,12 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
         else setError(err instanceof Error ? err.message : '操作に失敗しました')
       }
     }
-    finally { if (current === generation.current) setBusy(false) }
+    finally {
+      if (current === generation.current) {
+        actionRunning.current = false
+        setBusy(false)
+      }
+    }
   }
   const settings = async (enabled: boolean, aiEnabled: boolean, discoveryEnabled = status?.discoveryEnabled === true, preserveConsent = status?.discoveryEnabled === true) => {
     if (!token) return
@@ -252,18 +271,14 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
   const canCheckMail = !!(status?.configured && status.enabled && aiStatus === 'discovery-enabled' && !restricted && !statusError)
   const showRetryAction = recovery === 'retry' && canCheckMail
   const showCheckAction = canCheckMail && status?.pendingCount === 0 && (!status.lastError || showRetryAction)
-  const showCandidates = !!token && status?.connected === true && !restricted
+  const showCandidates = !!token && statusSession.current?.token === token && statusSession.current.uid === s.account?.uid && status?.connected === true && !restricted
   useEffect(() => {
     if (mode !== 'candidates' || !focusRequest?.id || !showCandidates) return
     document.getElementById('gmail-candidates')?.scrollIntoView({ block: 'start' })
     focusRequest.complete()
   }, [focusRequest, mode, showCandidates])
   if (accountChanged) return <Notice tone="warning" action={<Button onClick={() => location.reload()}>開き直す</Button>}>アカウントが切り替わりました。Gmail連携を使うには画面を開き直してください。</Notice>
-  if (mode === 'candidates' && !showCandidates) return null
-  const candidateKindLabels: Record<GmailCandidate['candidate']['kind'], string> = {
-    card_usage: 'カード・決済利用', bank_notice: '銀行入出金', card_bill: 'カード請求',
-    prepaid_charge: 'プリペイドチャージ', refund: '返金・取消', unsupported: '内容要確認',
-  }
+  if (mode === 'candidates' && !showCandidates && !(statusError && token)) return null
   const candidateKindNotes: Record<GmailCandidate['candidate']['kind'], string> = {
     card_usage: '利用通知の候補です。元メールと照合し、確認後に支出入力へ進めます。',
     bank_notice: '入出金通知は既存の支出や収入と重なる場合があるため、確認のみできます。',
@@ -396,24 +411,18 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
         </>)}
       </>}
       {mode === 'candidates' && <>
-        {statusLoading && <Notice tone="info">Gmailの候補を読み込み中です。</Notice>}
-        {statusError && <Notice tone="error">候補を更新できませんでした。通信を確認して、もう一度更新してください。</Notice>}
-        <Button variant="text" disabled={busy || statusLoading} onClick={() => void refresh().catch(() => { /* The refresh error is shown above. */ })}>候補を更新する</Button>
-        {items.length > 0 && <Typography variant="subtitle2">内容を確認してから追加できます</Typography>}
-        {!statusLoading && !items.length && !statusError && <Typography variant="body2" color="text.secondary">未確認の候補はありません。</Typography>}
-        {items.map((item) => <Card key={item.id} variant="outlined"><CardContent><Stack spacing={1.5}>
-          <IonChip style={{ alignSelf: 'flex-start' }}>{candidateKindLabels[item.candidate.kind]}</IonChip>
-          <Typography>{item.candidate.merchant || candidateKindLabels[item.candidate.kind]}</Typography>
-          <Typography variant="body2">{item.candidate.amountYen === null ? '金額を確認してください' : yen(item.candidate.amountYen)}{item.candidate.purchasedAtMillis ? ` ・ ${new Intl.DateTimeFormat('ja-JP', { timeZone: 'Asia/Tokyo', dateStyle: 'short' }).format(item.candidate.purchasedAtMillis)}` : ' ・ 日時不明'}</Typography>
-          <Button variant="outline" disabled={busy} onClick={() => review(item)}>内容を確認する</Button>
-          <Button variant="text" disabled={busy} onClick={() => { if (token) void run(async () => { await gmailCandidateAction(s.account, item.id, 'dismiss'); await refresh() }) }}>この候補を除外する</Button>
-        </Stack></CardContent></Card>)}
+        {showCandidates && status && s.account ? <GmailCandidatesPanel key={s.account.uid} account={s.account} status={status}
+          items={items} busy={busy} loading={statusLoading} failed={statusError} error={selected ? '' : error} onRefresh={refresh} onReview={review} onNotice={setNotice}
+          onClearFeedback={() => { setError(''); setNotice('') }}
+          onRemove={(id) => setItems((rows) => rows.filter((row) => row.id !== id))} run={run} /> : <>
+          <Notice tone="error">候補を更新できませんでした。</Notice>
+          <Button variant="text" disabled={statusLoading} onClick={() => void refresh().catch(() => { /* The refresh error is shown above. */ })}>更新</Button>
+        </>}
         {notice && <Notice tone="success">{notice}</Notice>}
-        {error && !selected && <Notice tone="error">{error}</Notice>}
       </>}
     </Stack></CardContent></Card>
-    {!restricted && candidate && <Modal title="Gmailの明細候補（未保存）" dismissible={!busy} onClose={() => { setSelected(null); setError('') }}><Stack spacing={2}>
-      <IonChip style={{ alignSelf: 'flex-start' }}>{candidateKindLabels[candidate.kind]}</IonChip>
+    {showCandidates && candidate && <Modal title="Gmailの明細候補（未保存）" dismissible={!busy} onClose={() => { setSelected(null); setError('') }}><Stack spacing={2}>
+      <IonChip style={{ alignSelf: 'flex-start' }}>{gmailCandidateKindLabels[candidate.kind]}</IonChip>
       {candidate.kind === 'card_usage' ? <>
         <Field label="利用先" value={reviewMerchant} disabled={busy} onChange={(event) => setReviewMerchant(event.target.value)} maxLength={GMAIL_MERCHANT_LIMIT} />
         <Field label="金額（円）" value={reviewAmount} disabled={busy} onChange={(event) => setReviewAmount(event.target.value)} inputMode="numeric" />
@@ -437,7 +446,7 @@ export function GmailImport({ onImport, mode = 'settings', onOpenCandidates, foc
       {candidate.kind === 'card_usage' && !methods.length && <Notice tone="warning">先に決済タブで対応するカード・デビット・プリペイドを登録してください。</Notice>}
       {candidate.kind === 'card_usage' && <Notice tone="info">元のメール・実際の支払いと照合してください。次の入力画面で確認してから保存できます。</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
-      {candidate.kind === 'card_usage' ? <Button disabled={busy || !selectedMethod || (paymentMismatch && !paymentOverrideConfirmed) || !validReview} onClick={() => void run(continueToEntry)}>入力画面で確認する</Button> : <Typography variant="caption" color="text.secondary">この候補は確認専用で、支出入力には進めません。</Typography>}
+      {candidate.kind === 'card_usage' ? <Button disabled={busy || statusLoading || statusError || !selectedMethod || (paymentMismatch && !paymentOverrideConfirmed) || !validReview} onClick={() => void run(continueToEntry)}>入力画面で確認する</Button> : <Typography variant="caption" color="text.secondary">この候補は確認専用で、支出入力には進めません。</Typography>}
       <Button variant="text" disabled={busy} onClick={() => { setSelected(null); setError('') }}>閉じる</Button>
     </Stack></Modal>}
   </>

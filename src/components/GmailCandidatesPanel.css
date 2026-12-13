@@ -1,0 +1,113 @@
+.gmail-candidate-toolbar,
+.gmail-candidate-batch-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+}
+
+.gmail-candidate-toolbar > :first-child,
+.gmail-candidate-batch-actions > :first-child {
+  margin-inline-end: auto;
+}
+
+.gmail-candidate-toolbar .ledger-button,
+.gmail-candidate-batch-actions .ledger-button,
+.gmail-candidate-actions .ledger-button,
+.gmail-batch-rows .ledger-button {
+  width: auto;
+}
+
+.gmail-candidate-list,
+.gmail-batch-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gmail-candidate-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 0.5rem;
+  padding: 0.75rem 0 0.375rem;
+  border-top: 1px solid var(--kakeibo-border);
+}
+
+.gmail-candidate-data {
+  grid-column: 2;
+}
+
+.gmail-candidate-check {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  min-width: 2.75rem;
+}
+
+.gmail-candidate-check ion-checkbox {
+  display: flex;
+  justify-content: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.gmail-candidate-row p {
+  margin: 0;
+}
+
+.gmail-candidate-merchant,
+.gmail-batch-heading strong:first-child {
+  overflow-wrap: anywhere;
+  font-weight: 650;
+}
+
+.gmail-candidate-amount,
+.gmail-batch-heading strong:last-child {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gmail-candidate-amount {
+  grid-column: 3;
+  font-weight: 650;
+  text-align: end;
+}
+
+.gmail-candidate-row .gmail-candidate-meta {
+  margin-top: 0.2rem;
+  color: var(--kakeibo-muted);
+  font-size: 0.8125rem;
+}
+
+.gmail-candidate-actions {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.25rem;
+}
+
+.gmail-candidate-batch-actions {
+  border-top: 1px solid var(--kakeibo-border);
+  padding-block-start: 0.5rem;
+}
+
+.gmail-batch-rows > li {
+  min-width: 0;
+  border-top: 1px solid var(--kakeibo-border);
+  padding-block: 0.75rem 0.25rem;
+}
+
+.gmail-batch-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.gmail-batch-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.5rem;
+  margin-block: 0.5rem;
+}

@@ -1,5 +1,5 @@
 import { db, type KakeiboDB } from '../db.ts'
-import type { AccountTransfer, CashAccount, ExpenseRefund } from '../types.ts'
+import type { AccountTransfer, CashAccount, ExpenseRefund, Settlement } from '../types.ts'
 import { refundTotal } from './ledger.ts'
 
 const validDate = (value: number) => Number.isSafeInteger(value) && value >= 0 && Number.isFinite(new Date(value).getTime())
@@ -10,12 +10,33 @@ export async function saveCashAccount(row: CashAccount, database: KakeiboDB = db
   if (!row.name.trim() || row.name.length > 100 || !['bank', 'wallet', 'other'].includes(row.kind) || !Number.isSafeInteger(row.openingBalanceYen) || Math.abs(row.openingBalanceYen) > 2_000_000_000 || !validDate(row.openedAtMillis)) fail('口座名・開始残高・開始日時を確認してください')
   return database.transaction('rw', database.tables, async () => {
     if (row.deleted) {
-      const associated = [database.expenses, database.paymentMethods, database.prepaidCharges, database.cardStatements, database.expenseRefunds]
+      const associated = [database.expenses, database.paymentMethods, database.prepaidCharges, database.cardStatements, database.expenseRefunds, database.settlements]
       for (const table of associated) if (await table.filter((item) => !item.deleted && item.cashAccountId === row.id).count()) fail('記録に使用中の口座は削除できません')
       if (await database.accountTransfers.filter((item) => !item.deleted && (item.fromAccountId === row.id || item.toAccountId === row.id)).count()) fail('振替に使用中の口座は削除できません')
     }
+    if (!row.deleted && await database.settlements.filter(item => !item.deleted && item.cashAccountId === row.id && item.dateMillis < row.openedAtMillis).first()) fail('割り勘の受取日時より後に口座の開始日時を変更できません')
     const old = await database.cashAccounts.get(row.id)
     await database.cashAccounts.put({ ...row, name: row.name.trim(), updatedAt: Math.max(Date.now(), (old?.updatedAt ?? 0) + 1) })
+  })
+}
+
+export async function saveSettlement(row: Settlement, database: KakeiboDB = db) {
+  return database.transaction('rw', [database.members, database.settlements, database.cashAccounts], async () => {
+    const prior = await database.settlements.get(row.id)
+    if (row.deleted) {
+      if (!prior || prior.deleted || prior.updatedAt !== row.updatedAt) return fail('清算が変更されています。一覧をご確認ください')
+      await database.settlements.put({ ...prior, deleted: true, updatedAt: Math.max(Date.now(), prior.updatedAt + 1) })
+      return
+    }
+    if (prior || !validAmount(row.amountYen) || !validDate(row.dateMillis) || row.dateMillis > Date.now()) fail('受取金額・日時を確認してください')
+    const member = await database.members.get(row.memberId)
+    if (!member || member.deleted) fail('メンバーを選び直してください')
+    if (row.cashAccountId) {
+      const account = await database.cashAccounts.get(row.cashAccountId)
+      if (!account || account.deleted) return fail('受取口座を選び直してください')
+      if (account.openedAtMillis > row.dateMillis) fail('受取日時は口座の開始日時以降にしてください')
+    }
+    await database.settlements.add(row)
   })
 }
 

@@ -27,6 +27,7 @@ export const SYNC_TABLE_NAMES = [
 ] as const satisfies readonly (keyof SyncTables)[]
 
 export interface SyncResult {
+  settlementAccountsSupported: boolean
   serverTime: number
   changes: SyncTables
   debts: Debt[]

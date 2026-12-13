@@ -42,9 +42,13 @@ import { indexSplits, memberBalances, monthlySummary } from './domain/ledger'
 import { clearDrafts, type ExpenseDraft } from './entries/draft'
 import { MAX_ENTRY_YEN, parseYenAmount } from './entries/amount'
 import { deleteExpenseWrite, DuplicateFinancialMessageError, ExpenseChangedError, undoExpenseWrite, writeExpense, type ExpenseUndo } from './entries/persistence'
-import { saveCashAccount as persistCashAccount, saveTransfer as persistTransfer, saveRefund as persistRefund } from './finance/persistence'
+import { writeReviewedPayment } from './entries/reviewedPayment'
+import { isPlanningAmount, recurringSource, type BulkPlanningResult } from './domain/planning'
+import { copyMissingBudgets, newBudgetId, postRecurring } from './domain/planningPersistence'
+import { saveSettlement, saveCashAccount as persistCashAccount, saveTransfer as persistTransfer, saveRefund as persistRefund } from './finance/persistence'
 import { refundAdjustments, refundTotal } from './finance/ledger'
 import { validateFinance } from './finance/validation'
+import { BACKUP_VERSION, requireCompatibleReplacement, type BackupPreview } from './finance/backup'
 export type { ExpenseDraft, DraftSplit } from './entries/draft'
 import { prepareAvatar } from './avatar'
 import { matchesAccountProfileSnapshot, type AccountProfileSnapshot } from './accountProfile'
@@ -100,11 +104,6 @@ import {
 } from './types'
 
 const LS_OFFLINE = 'kakeibo.offline'
-
-const monthKeyOf = (year: number, month: number) =>
-  `${year}-${String(month).padStart(2, '0')}`
-const recurringSource = (templateId: string, year: number, month: number) =>
-  `recurring:${templateId}:${monthKeyOf(year, month)}`
 
 export const emptyDraft = (): ExpenseDraft => ({
   editingId: null,
@@ -235,7 +234,7 @@ interface Store {
   requestCurrentEmailVerification: () => Promise<EmailVerificationChallenge | null>
   confirmCurrentEmailVerification: (verificationId: string, code: string) => Promise<boolean>
   // 明細
-  saveExpense: (draft: ExpenseDraft) => Promise<string | false>
+  saveExpense: (draft: ExpenseDraft, options?: { gmailBatchOwner: string }) => Promise<string | false>
   deleteExpense: (e: Expense) => Promise<void>
   splitsOfExpense: (expenseId: string) => ExpenseSplit[]
   // メンバー
@@ -245,7 +244,8 @@ interface Store {
   memberName: (id: string) => string
   paymentMethodName: (id: string) => string
   // 清算
-  recordSettlement: (memberId: string, amount: number) => Promise<boolean>
+  settlementAccountsSupported: boolean
+  recordSettlement: (memberId: string, amount: number, details?: { cashAccountId?: string; dateMillis: number }) => Promise<boolean>
   deleteSettlement: (s: Settlement) => Promise<void>
   // 品目
   addCategory: (name: string) => Promise<void>
@@ -260,7 +260,9 @@ interface Store {
   // 定期項目
   saveRecurringTemplate: (draft: RecurringTemplateDraft) => Promise<boolean>
   deleteRecurringTemplate: (template: RecurringTemplate) => Promise<void>
-  registerRecurringTemplate: (template: RecurringTemplate, year: number, month: number) => Promise<boolean>
+  copyBudgets: (source: string, target: string, reviewed: Budget[]) => Promise<BulkPlanningResult | false>
+  registerRecurringTemplates: (reviewed: RecurringTemplate[], year: number, month: number) => Promise<BulkPlanningResult | false>
+  registerRecurringTemplate: (template: RecurringTemplate, year: number, month: number, reviewedEquivalent?: Expense) => Promise<boolean>
   recurringRegistered: (templateId: string, year: number, month: number) => boolean
   // 予算
   saveBudget: (monthKey: string, category: string, amountYen: number) => Promise<boolean>
@@ -273,7 +275,7 @@ interface Store {
   // バックアップ
   exportJson: () => void
   exportCsv: () => void
-  importJson: (file: File, replace: boolean) => Promise<void>
+  importJson: (preview: BackupPreview) => Promise<void>
 }
 
 const Ctx = createContext<Store | null>(null)
@@ -304,7 +306,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [budgets, setBudgets] = useState<Budget[]>([])
   const [cardStatements, setCardStatements] = useState<CardStatement[]>([])
   const [debts, setDebts] = useState<Debt[]>([])
+  const [settlementOwner, setSettlementOwner] = useState<string>()
+  const verifiedSettlementOwner = useRef<string | undefined>(undefined)
   const clearLedgerView = useCallback(() => {
+    verifiedSettlementOwner.current = undefined
+    setSettlementOwner(undefined)
     setCashAccounts([])
     setAccountTransfers([])
     setExpenseRefunds([])
@@ -467,9 +473,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!sameOwner()) return false
         // 全件照合を維持し、同じ内容の返信だけを省く。
         // sinceのズレで古いレコードが届かない問題は再導入しない。
-        const res = await apiSync(token, 0, local, ownerUid)
+        const res = await apiSync(token, 0, local, ownerUid, verifiedSettlementOwner.current === ownerUid)
         if (!sameOwner()) return false
         await applySyncChanges(res.changes)
+        if (!sameOwner()) return false
+        verifiedSettlementOwner.current = res.settlementAccountsSupported ? ownerUid : undefined
+        setSettlementOwner(verifiedSettlementOwner.current)
 
         // 端末ごとに既定品目のIDが違うと重複するので、取り込み後にまとめる。
         // 消えた分は次回の同期で他の端末にも反映される。
@@ -886,7 +895,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [account?.uid, autoSync, notify, reload])
 
   const saveExpense = useCallback(
-    async (draft: ExpenseDraft) => {
+    async (draft: ExpenseDraft, options?: { gmailBatchOwner: string }) => {
       const { amount } = parseYenAmount(draft.amountYen, MAX_ENTRY_YEN)
       if (amount === undefined) {
         notify('金額を入力してください', 'error')
@@ -951,7 +960,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const ts = now()
       const id = draft.editingId ?? newId()
       try {
-        const ticket = await writeExpense({
+        const expense: Expense = {
           id,
           title: draft.title.trim() || DEFAULT_TITLE,
           amountYen: amount,
@@ -963,7 +972,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           cashAccountId,
           updatedAt: ts,
           deleted: false,
-        }, draft.type === TYPE_EXPENSE ? valid.map((v) => ({
+        }
+        if (options) {
+          if (!paymentMethod || draft.editingId || draft.splits.length) return false
+          const owner = options.gmailBatchOwner
+          await writeReviewedPayment(expense, paymentMethod, () =>
+            !!owner && account?.uid === owner && pageMatches(owner) && readAccount()?.uid === owner)
+          // A successful commit must return its ID even if refreshing the UI fails.
+          // Gmail can then retry the acknowledgement without saving a second expense.
+          try {
+            autoSync()
+            await reload()
+          } catch {
+            setSyncError(true)
+            notify('保存済みです。画面を開き直して同期状況をご確認ください', 'error')
+          }
+          return id
+        }
+        const ticket = await writeExpense(expense, draft.type === TYPE_EXPENSE ? valid.map((v) => ({
           id: newId(),
           expenseId: id,
           memberId: v.memberId,
@@ -980,7 +1006,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return false
       }
     },
-    [autoSync, cashAccounts, expenseRefunds, expenses, members, notify, offerExpenseUndo, paymentMethods, prepaidCharges, reload],
+    [account?.uid, autoSync, cashAccounts, expenseRefunds, expenses, members, notify, offerExpenseUndo, paymentMethods, prepaidCharges, reload],
   )
 
   const deleteExpense = useCallback(
@@ -1088,34 +1114,39 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // ---------------- 清算 ----------------
 
+  const settlementAccountsSupported = !account?.uid || settlementOwner === account.uid
   const recordSettlement = useCallback(
-    async (memberId: string, amount: number) => {
-      if (!Number.isFinite(amount) || amount <= 0) {
-        notify('清算額は1以上で入力してください', 'error')
+    async (memberId: string, amount: number, details?: { cashAccountId?: string; dateMillis: number }) => {
+      if (details?.cashAccountId && !settlementAccountsSupported) {
+        notify('受取口座を保存できるように、先に同期を完了してください', 'error')
         return false
       }
-      await db.settlements.put({
-        id: newId(),
-        memberId,
-        amountYen: amount,
-        dateMillis: now(),
-        updatedAt: now(),
-        deleted: false,
-      })
-      await reload()
-      notify('清算を記録しました')
-      autoSync()
-      return true
+      try {
+        await saveSettlement({
+          id: newId(), memberId, amountYen: amount, dateMillis: details?.dateMillis ?? now(),
+          ...(details?.cashAccountId ? { cashAccountId: details.cashAccountId } : {}),
+          updatedAt: now(), deleted: false,
+        })
+        await reload()
+        notify('清算を記録しました')
+        autoSync()
+        return true
+      } catch (error) {
+        notify(error instanceof Error ? error.message : '清算を記録できませんでした', 'error')
+        return false
+      }
     },
-    [autoSync, notify, reload],
+    [autoSync, notify, reload, settlementAccountsSupported],
   )
 
   const deleteSettlement = useCallback(
     async (s: Settlement) => {
-      await db.settlements.put({ ...s, deleted: true, updatedAt: now() })
-      await reload()
-      notify('清算を取り消しました')
-      autoSync()
+      try {
+        await saveSettlement({ ...s, deleted: true })
+        await reload()
+        notify('清算を取り消しました')
+        autoSync()
+      } catch (error) { notify(error instanceof Error ? error.message : '清算を取り消せませんでした', 'error') }
     },
     [autoSync, notify, reload],
   )
@@ -1341,7 +1372,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (draft: RecurringTemplateDraft) => {
       const amountYen = Number(draft.amountYen)
       const title = draft.title.trim()
-      if (!title || !Number.isFinite(amountYen) || amountYen <= 0) {
+      if (!title || !isPlanningAmount(amountYen)) {
         notify('定期項目の名前と金額を入力してください', 'error')
         return false
       }
@@ -1349,7 +1380,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         notify('品目を選んでください', 'error')
         return false
       }
-      if (draft.dayOfMonth < 1 || draft.dayOfMonth > 31) {
+      if (!Number.isInteger(draft.dayOfMonth) || draft.dayOfMonth < 1 || draft.dayOfMonth > 31) {
         notify('登録日を選んでください', 'error')
         return false
       }
@@ -1393,40 +1424,52 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [expenses],
   )
 
+  const applyPlanning = useCallback(async (operation: () => Promise<BulkPlanningResult>, label: string) => {
+    try {
+      const result = await operation()
+      if (result.added) {
+        await reload()
+        autoSync()
+      }
+      notify(`${label}を${result.added}件登録しました${result.skipped ? `（登録済み・変更などで${result.skipped}件を除外）` : ''}`)
+      return result
+    } catch {
+      notify('登録できませんでした。内容を確認して再度お試しください', 'error')
+      return false as const
+    }
+  }, [autoSync, notify, reload])
+
+  const copyBudgets = useCallback((source: string, target: string, reviewed: Budget[]) =>
+    applyPlanning(() => copyMissingBudgets(source, target, reviewed, account?.uid), '予算'), [account?.uid, applyPlanning])
+
+  const registerRecurringTemplates = useCallback((reviewed: RecurringTemplate[], year: number, targetMonth: number) =>
+    applyPlanning(() => postRecurring(reviewed, year, targetMonth, 'batch'), '定期項目'), [applyPlanning])
+
   const registerRecurringTemplate = useCallback(
-    async (template: RecurringTemplate, year: number, targetMonth: number) => {
-      const source = recurringSource(template.id, year, targetMonth)
-      if (expenses.some((expense) => expense.source === source && !expense.deleted)) {
-        notify('この月には登録済みです', 'error')
+    async (template: RecurringTemplate, year: number, targetMonth: number, reviewedEquivalent?: Expense) => {
+      try {
+        const result = await postRecurring([template], year, targetMonth, { reviewedEquivalent })
+        if (!result.added) {
+          notify('登録済みか、内容が変わりました。決済方法と残高もご確認ください', 'error')
+          return false
+        }
+        await reload()
+        notify(`${template.title}を${targetMonth}月分として登録しました`)
+        autoSync()
+        return true
+      } catch {
+        notify('定期項目を登録できませんでした', 'error')
         return false
       }
-      const day = Math.min(template.dayOfMonth, new Date(year, targetMonth, 0).getDate())
-      await db.expenses.put({
-        id: source,
-        title: template.title,
-        amountYen: template.amountYen,
-        purchasedAtMillis: new Date(year, targetMonth - 1, day, 12).getTime(),
-        category: template.category,
-        source,
-        type: template.type,
-        paymentMethodId: template.type === TYPE_EXPENSE ? template.paymentMethodId : '',
-        cashAccountId: (() => { const method = paymentMethods.find((row) => row.id === template.paymentMethodId); return template.type === TYPE_EXPENSE && method && !['credit', 'prepaid'].includes(method.type) ? method.cashAccountId ?? '' : '' })(),
-        updatedAt: now(),
-        deleted: false,
-      })
-      await reload()
-      notify(`${template.title}を${targetMonth}月分として登録しました`)
-      autoSync()
-      return true
     },
-    [autoSync, expenses, notify, paymentMethods, reload],
+    [autoSync, notify, reload],
   )
 
   // ---------------- 予算 ----------------
 
   const saveBudget = useCallback(
     async (monthKey: string, category: string, amountYen: number) => {
-      if (!/^\d{4}-\d{2}$/.test(monthKey) || !Number.isFinite(amountYen) || amountYen <= 0) {
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(monthKey) || !isPlanningAmount(amountYen)) {
         notify('予算額を入力してください', 'error')
         return false
       }
@@ -1435,7 +1478,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       )
       // サーバーではIDが全ユーザー共通の主キーなので、ユーザーUIDも含める。
       // ログイン前に作る場合はUUIDを使い、別ユーザーとの衝突を避ける。
-      const id = existing?.id ?? `budget:${account?.uid ?? newId()}:${monthKey}:${category || 'overall'}`
+      const id = existing?.id ?? newBudgetId(account?.uid, monthKey, category)
       await db.budgets.put({ id, monthKey, category, amountYen, updatedAt: now(), deleted: false })
       await reload()
       notify('予算を保存しました')
@@ -1553,7 +1596,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const exportJson = useCallback(() => {
     const payload = {
       app: 'kakeibo',
-      version: 6,
+      version: BACKUP_VERSION,
       cashAccounts, accountTransfers, expenseRefunds,
       expenses: expenses.map((e) => ({
         id: e.id,
@@ -1574,7 +1617,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         memberId,
         amountYen,
       })),
-      settlements: settlements.map(({ id, memberId, amountYen, dateMillis }) => ({
+      settlements: settlements.map(({ id, memberId, amountYen, dateMillis, cashAccountId }) => ({
+        cashAccountId: cashAccountId ?? '',
         id,
         memberId,
         amountYen,
@@ -1648,14 +1692,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [cashAccounts, accountTransfers, expenseRefunds, budgets, cardStatements, categories, expenses, members, notify, paymentMethods, prepaidCharges, recurringTemplates, settlements, splits])
 
   const importJson = useCallback(
-    async (file: File, replace: boolean) => {
+    async (preview: BackupPreview) => {
       try {
-        const text = await file.text()
-        const json = JSON.parse(text)
-        if (replace && Number(json.version ?? 0) < 6 && (await db.cashAccounts.count() || await db.expenseRefunds.count() || await db.accountTransfers.count())) throw new Error('口座・返金のある環境で全置換するにはバージョン6以降のバックアップが必要です')
-        const isFullBackup =
-          !Array.isArray(json) && Number(json.version ?? 0) >= 4
-        const items = Array.isArray(json) ? json : (json.expenses ?? [])
+        const { replace, full: isFullBackup, rows } = preview
+        const items = rows.expenses
         const ts = now()
         const expenseRows: Expense[] = items.map((o: Record<string, unknown>) => ({
           id: String(o.id ?? newId()),
@@ -1670,8 +1710,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           updatedAt: ts,
           deleted: false,
         }))
-        const objects = (key: string): Record<string, unknown>[] =>
-          isFullBackup && Array.isArray(json[key]) ? json[key] : []
+        const objects = (key: keyof BackupPreview['rows']) => rows[key] ?? []
         const memberRows: Member[] = objects('members').map((o) => ({
           id: String(o.id ?? newId()),
           name: String(o.name ?? ''),
@@ -1699,6 +1738,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           memberId: String(o.memberId ?? ''),
           amountYen: Number(o.amountYen ?? 0),
           dateMillis: Number(o.dateMillis ?? ts),
+          cashAccountId: o.cashAccountId === undefined ? undefined : String(o.cashAccountId ?? ''),
           updatedAt: ts,
           deleted: false,
         }))
@@ -1795,6 +1835,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ],
           async () => {
             if (replace) {
+              if (preview.version < BACKUP_VERSION) requireCompatibleReplacement(preview, await readSyncSnapshot())
               const [allExpenses, allSplits] = await Promise.all([
                 db.expenses.toArray(),
                 db.expenseSplits.toArray(),
@@ -1858,10 +1899,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               }
             }
             // Legacy files must not silently clear the new historical account snapshots.
-            for (const [table, rows] of [[db.expenses, expenseRows], [db.paymentMethods, paymentMethodRows], [db.prepaidCharges, prepaidChargeRows], [db.cardStatements, cardStatementRows]] as const) {
+            for (const [table, rows] of [[db.expenses, expenseRows], [db.settlements, settlementRows], [db.paymentMethods, paymentMethodRows], [db.prepaidCharges, prepaidChargeRows], [db.cardStatements, cardStatementRows]] as const) {
               for (const row of rows) {
                 const existing = await table.get(row.id)
-                if (row.cashAccountId === undefined) row.cashAccountId = existing?.cashAccountId ?? ''
+                if (row.cashAccountId === undefined && (table !== db.settlements || existing?.cashAccountId !== undefined)) {
+                  row.cashAccountId = existing?.cashAccountId ?? ''
+                }
                 if ('paidAtMillis' in row && row.paidAtMillis === undefined && existing && 'paidAtMillis' in existing) row.paidAtMillis = existing.paidAtMillis
               }
             }
@@ -1887,7 +1930,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         )
         await seedPaymentMethodsIfEmpty()
         await reload()
-        notify(`${expenseRows.length}件インポートしました`)
+        notify(`取り込みが完了しました（収支明細${expenseRows.length}件）`)
         autoSync()
       } catch (error) {
         notify(error instanceof Error ? `インポートに失敗しました: ${error.message}` : 'インポートに失敗しました', 'error')
@@ -2019,6 +2062,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     deleteMember,
     memberName,
     paymentMethodName,
+    settlementAccountsSupported,
     recordSettlement,
     deleteSettlement,
     addCategory,
@@ -2031,6 +2075,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     deletePrepaidCharge,
     saveRecurringTemplate,
     deleteRecurringTemplate,
+    registerRecurringTemplates,
+    copyBudgets,
     registerRecurringTemplate,
     recurringRegistered,
     saveBudget,

@@ -10,8 +10,11 @@ export function validateFinance(snapshot: SyncTables) {
   const date = (n: number) => Number.isFinite(n) && n >= 0 && Number.isFinite(new Date(n).getTime())
   const fail = (): never => { throw new Error('口座・振替・返金の参照先、金額、日時が不正です。バックアップを確認してください') }
   for (const row of active(snapshot.cashAccounts)) if (!row.name.trim() || !Number.isSafeInteger(row.openingBalanceYen) || Math.abs(row.openingBalanceYen) > 2_000_000_000 || !date(row.openedAtMillis)) fail()
-  for (const rows of [snapshot.expenses, snapshot.paymentMethods, snapshot.prepaidCharges, snapshot.cardStatements, snapshot.expenseRefunds])
+  for (const rows of [snapshot.expenses, snapshot.paymentMethods, snapshot.prepaidCharges, snapshot.cardStatements, snapshot.expenseRefunds, snapshot.settlements])
     for (const row of rows) if (!row.deleted && row.cashAccountId && !accounts.has(row.cashAccountId)) fail()
+  const starts = new Map(active(snapshot.cashAccounts).map(row => [row.id, row.openedAtMillis]))
+  for (const row of active(snapshot.settlements)) if (row.cashAccountId &&
+    (!amount(row.amountYen) || !date(row.dateMillis) || row.dateMillis < starts.get(row.cashAccountId)!)) fail()
   for (const row of active(snapshot.expenses)) if (row.type === 'expense' && row.cashAccountId && ['credit', 'prepaid'].includes(methods.get(row.paymentMethodId)?.type ?? '')) fail()
   for (const row of active(snapshot.prepaidCharges)) if (row.cashAccountId && ['credit', 'prepaid'].includes(methods.get(row.fundingMethodId)?.type ?? '')) fail()
   for (const row of active(snapshot.cardStatements)) if (row.cashAccountId && row.status === 'paid' && !date(row.paidAtMillis || row.withdrawalAtMillis)) fail()

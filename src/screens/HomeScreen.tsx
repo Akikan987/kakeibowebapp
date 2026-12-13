@@ -1,12 +1,14 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMediaQuery } from '@mui/material'
 import { IonAvatar, IonButton, IonCard, IonIcon } from '@ionic/react'
-import { basketOutline, cafeOutline, calendarOutline, chevronBack, chevronForward, eyeOffOutline, eyeOutline, mailOutline, receiptOutline, settingsOutline, trainOutline, walletOutline } from 'ionicons/icons'
+import { basketOutline, cafeOutline, calendarOutline, chevronBack, chevronForward, createOutline, eyeOffOutline, eyeOutline, mailOutline, receiptOutline, settingsOutline, trainOutline, walletOutline } from 'ionicons/icons'
 import { CategoryChart, DailyChart } from '../components/Charts'
+import { HomeLayoutEditor } from '../components/HomeLayoutEditor'
 import { yen } from '../components/ui'
 import { useStore, type ExpenseDraft } from '../store'
 import { DEFAULT_TITLE, TYPE_INCOME } from '../types'
 import { todayOverview } from '../domain/today'
+import { homeLayoutStorageKey, homeSectionRows, initialHomeLayout, readHomeLayout, type HomeLayout, type HomeSection } from '../domain/homeLayout'
 import { gmailRequest, type GmailStatus } from '../imports/gmail'
 import { ScheduleScreen } from './ScheduleScreen'
 import { entryFromExpense } from '../entries/fromExpense'
@@ -65,13 +67,42 @@ function useCandidateCount() {
   return count
 }
 
-export function HomeScreen({ onAddExpense, onSettings, onCandidates, onEdit, onHistory, onSchedule, syncStatus, ...actions }: HomeProps) {
+export function HomeScreen(props: HomeProps) {
+  const { account } = useStore()
+  const layoutKey = homeLayoutStorageKey(account?.uid)
+  return <HomeForOwner key={layoutKey} layoutKey={layoutKey} {...props} />
+}
+
+function HomeForOwner({ layoutKey, onAddExpense, onSettings, onCandidates, onEdit, onHistory, onSchedule, syncStatus, ...actions }: HomeProps & { layoutKey: string }) {
   const s = useStore()
   const { summary, month } = s
   const desktop = useMediaQuery('(min-width: 1024px)')
   const pending = useCandidateCount()
   const [today, setToday] = useState(() => new Date())
-  const [hidden, setHidden] = useState(() => localStorage.getItem('kakeibo:hide-overview') === '1')
+  const [hidden, setHidden] = useState(() => {
+    try { return localStorage.getItem('kakeibo:hide-overview') === '1' } catch { return false }
+  })
+  const [layout, setLayout] = useState(() => {
+    try { return readHomeLayout(localStorage.getItem(layoutKey)) } catch { return initialHomeLayout() }
+  })
+  const [editingLayout, setEditingLayout] = useState(false)
+  const editButton = useRef<HTMLButtonElement>(null)
+
+  const closeLayout = () => {
+    setEditingLayout(false)
+    window.requestAnimationFrame(() => editButton.current?.focus({ preventScroll: true }))
+  }
+
+  const saveLayout = (next: HomeLayout) => {
+    try {
+      localStorage.setItem(layoutKey, JSON.stringify(next))
+    } catch {
+      return false
+    }
+    setLayout(next)
+    closeLayout()
+    return true
+  }
   useEffect(() => {
     const update = () => setToday(new Date())
     const timer = window.setInterval(update, 60000)
@@ -96,6 +127,68 @@ export function HomeScreen({ onAddExpense, onSettings, onCandidates, onEdit, onH
   }
   const money = (amount: number) => hidden ? '••••' : signedYen(amount)
   const period = current ? '今月' : `${month.year}年${month.month}月`
+  const showCharts = !hidden && (recent.length > 0 || summary.dailyTotals.size > 0)
+  const panels: Record<HomeSection, ReactNode> = {
+    recent: <section className="today-panel" aria-labelledby="home-recent-entries">
+      <div className="today-panel__head">
+        <h2 id="home-recent-entries">{current ? '最近の明細' : period + 'の明細'}</h2>
+        <button type="button" onClick={onHistory}>すべて見る<IonIcon icon={chevronForward} /></button>
+      </div>
+      {pending > 0 && <button type="button" className="today-mail" onClick={onCandidates}>
+        <IonIcon icon={mailOutline} />明細候補が{pending}件<span>確認する<IonIcon icon={chevronForward} /></span>
+      </button>}
+      {recent.length ? recent.map(expense => {
+        const income = expense.type === TYPE_INCOME
+        const name = expense.title || expense.category || DEFAULT_TITLE
+        const amount = income ? expense.amountYen : -s.netAmount(expense)
+        return <button type="button" className="today-row" key={expense.id} onClick={() => onEdit(entryFromExpense(expense, s.splitsOfExpense(expense.id)))}>
+          <time>{recentDate.format(expense.purchasedAtMillis)}</time>
+          <IonIcon icon={income ? walletOutline : expenseIcon(name + expense.category)} />
+          <span>{name}</span>
+          <small>{income ? '収入' : s.paymentMethodName(expense.paymentMethodId)}</small>
+          <strong data-positive={amount > 0}>{!hidden && amount > 0 && '+'}{money(amount)}</strong>
+        </button>
+      }) : <div className="ledger-home__empty">
+        <p>{summary.dailyTotals.size ? '今日までの明細はありません' : 'この月はまだ記録がありません'}</p>
+        <IonButton type="button" onClick={onAddExpense}>最初の支出を記録する</IonButton>
+      </div>}
+    </section>,
+    schedule: desktop && !hidden
+      ? <div className="today-panel"><ScheduleScreen compact {...actions} /></div>
+      : <button type="button" className="today-jump" onClick={onSchedule}><IonIcon icon={calendarOutline} />お金の予定・割り勘<IonIcon icon={chevronForward} /></button>,
+    month: <div className="ledger-home__months">
+      <IonButton fill="clear" type="button" aria-label="前の月" onClick={s.prevMonth}>
+        <IonIcon slot="icon-only" icon={chevronBack} aria-hidden="true" />
+      </IonButton>
+      <span aria-live="polite">{month.year}年{month.month}月</span>
+      <IonButton fill="clear" type="button" aria-label="次の月" onClick={s.nextMonth}>
+        <IonIcon slot="icon-only" icon={chevronForward} aria-hidden="true" />
+      </IonButton>
+    </div>,
+    balance: !hidden && <section aria-labelledby="home-monthly-balance">
+      <IonCard className="ledger-home__card ledger-home__summary">
+        <h2 id="home-monthly-balance">{period}の収支</h2>
+        <p className="ledger-home__balance" data-negative={summary.balance < 0}>{money(summary.balance)}</p>
+        <dl className="ledger-home__totals">
+          <div><dt>収入</dt><dd>{yen(summary.incomeTotal)}</dd></div>
+          <div><dt>支出</dt><dd>{yen(summary.expenseTotal)}</dd></div>
+        </dl>
+      </IonCard>
+    </section>,
+    daily: showCharts && <section aria-labelledby="home-daily-expenses">
+      <h2 id="home-daily-expenses" className="ledger-home__heading">日別の支出</h2>
+      <IonCard className="ledger-home__card ledger-home__chart">
+        <DailyChart key={monthKey} data={summary.dailyTotals} daysInMonth={daysInMonth} today={todayInMonth} compact />
+      </IonCard>
+    </section>,
+    categories: showCharts && <section aria-labelledby="home-category-expenses">
+      <h2 id="home-category-expenses" className="ledger-home__heading">品目別の支出</h2>
+      <IonCard className="ledger-home__card ledger-home__chart">
+        <CategoryChart data={summary.categoryTotals} />
+      </IonCard>
+    </section>,
+  }
+  const rows = homeSectionRows({ ...layout, order: layout.order.filter((section) => panels[section]) })
   return (
     <div className="ledger-home" data-time={time}>
       <header className="ledger-home__greeting">
@@ -116,8 +209,8 @@ export function HomeScreen({ onAddExpense, onSettings, onCandidates, onEdit, onH
           <h2>{daily !== undefined ? '今日の予算目安' : period + 'の収支'}</h2>
           <div><strong>{money(daily ?? summary.balance)}</strong>
             <button type="button" aria-label={hidden ? 'ホームの金額を表示' : 'ホームの金額を隠す'} onClick={() => {
-              localStorage.setItem('kakeibo:hide-overview', hidden ? '0' : '1')
               setHidden(!hidden)
+              try { localStorage.setItem('kakeibo:hide-overview', hidden ? '0' : '1') } catch { /* Keep the current view usable. */ }
             }}><IonIcon icon={hidden ? eyeOffOutline : eyeOutline} /></button>
           </div>
         </div>
@@ -129,80 +222,15 @@ export function HomeScreen({ onAddExpense, onSettings, onCandidates, onEdit, onH
       </section>
 
       {!current && <button type="button" className="today-return" onClick={s.currentMonth}>今月に戻る</button>}
-      <div className="today-columns">
-        <section className="today-panel" aria-labelledby="home-recent-entries">
-          <div className="today-panel__head">
-            <h2 id="home-recent-entries">{current ? '最近の明細' : period + 'の明細'}</h2>
-            <button type="button" onClick={onHistory}>すべて見る<IonIcon icon={chevronForward} /></button>
-          </div>
-          {pending > 0 && <button type="button" className="today-mail" onClick={onCandidates}>
-            <IonIcon icon={mailOutline} />明細候補が{pending}件<span>確認する<IonIcon icon={chevronForward} /></span>
-          </button>}
-          {recent.length ? recent.map(expense => {
-            const income = expense.type === TYPE_INCOME
-            const name = expense.title || expense.category || DEFAULT_TITLE
-            const amount = income ? expense.amountYen : -s.netAmount(expense)
-            return <button type="button" className="today-row" key={expense.id} onClick={() => onEdit(entryFromExpense(expense, s.splitsOfExpense(expense.id)))}>
-              <time>{recentDate.format(expense.purchasedAtMillis)}</time>
-              <IonIcon icon={income ? walletOutline : expenseIcon(name + expense.category)} />
-              <span>{name}</span>
-              <small>{income ? '収入' : s.paymentMethodName(expense.paymentMethodId)}</small>
-              <strong data-positive={amount > 0}>{!hidden && amount > 0 && '+'}{money(amount)}</strong>
-            </button>
-          }) : <div className="ledger-home__empty">
-            <p>{summary.dailyTotals.size ? '今日までの明細はありません' : 'この月はまだ記録がありません'}</p>
-            <IonButton type="button" onClick={onAddExpense}>最初の支出を記録する</IonButton>
-          </div>}
-        </section>
-        {desktop && !hidden
-          ? <div className="today-panel"><ScheduleScreen compact {...actions} /></div>
-          : <button type="button" className="today-jump" onClick={onSchedule}><IonIcon icon={calendarOutline} />お金の予定・割り勘<IonIcon icon={chevronForward} /></button>}
+      <div className="today-sections">
+        {rows.flatMap((row) => row.map((section) => <div
+          className="today-sections__block" data-home-section={section} data-paired={row.length === 2 || undefined} key={section}
+        >{panels[section]}</div>))}
       </div>
-
-      <div className="ledger-home__months">
-        <IonButton fill="clear" type="button" aria-label="前の月" onClick={s.prevMonth}>
-          <IonIcon slot="icon-only" icon={chevronBack} aria-hidden="true" />
-        </IonButton>
-        <span aria-live="polite">{month.year}年{month.month}月</span>
-        <IonButton fill="clear" type="button" aria-label="次の月" onClick={s.nextMonth}>
-          <IonIcon slot="icon-only" icon={chevronForward} aria-hidden="true" />
-        </IonButton>
-      </div>
-
-
-      {!hidden && <>
-      <section aria-labelledby="home-monthly-balance">
-        <IonCard className="ledger-home__card ledger-home__summary">
-          <h2 id="home-monthly-balance">{period}の収支</h2>
-          <p className="ledger-home__balance" data-negative={summary.balance < 0}>{money(summary.balance)}</p>
-          <dl className="ledger-home__totals">
-            <div><dt>収入</dt><dd>{yen(summary.incomeTotal)}</dd></div>
-            <div><dt>支出</dt><dd>{yen(summary.expenseTotal)}</dd></div>
-          </dl>
-        </IonCard>
-      </section>
-      {(recent.length > 0 || summary.dailyTotals.size > 0) && <div className="today-columns">
-        <section aria-labelledby="home-daily-expenses">
-          <h2 id="home-daily-expenses" className="ledger-home__heading">日別の支出</h2>
-          <IonCard className="ledger-home__card ledger-home__chart">
-            <DailyChart
-              key={`${month.year}-${month.month}`}
-              data={summary.dailyTotals}
-              daysInMonth={daysInMonth}
-              today={todayInMonth}
-              compact
-            />
-          </IonCard>
-        </section>
-
-        <section aria-labelledby="home-category-expenses">
-          <h2 id="home-category-expenses" className="ledger-home__heading">品目別の支出</h2>
-          <IonCard className="ledger-home__card ledger-home__chart">
-            <CategoryChart data={summary.categoryTotals} />
-          </IonCard>
-        </section>
-      </div>}
-      </>}
+      <button className="ledger-home__edit" type="button" ref={editButton} onClick={() => setEditingLayout(true)}>
+        <IonIcon icon={createOutline} aria-hidden="true" />ホームを編集
+      </button>
+      {editingLayout && <HomeLayoutEditor layout={layout} onClose={closeLayout} onSave={saveLayout} />}
     </div>
   )
 }

@@ -46,6 +46,8 @@ export interface ExpenseSplit extends SyncBase {
 }
 
 export interface Settlement extends SyncBase {
+  /** Optional destination. A received advance changes cash only, never income. */
+  cashAccountId?: string
   memberId: string
   amountYen: number
   dateMillis: number

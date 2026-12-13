@@ -1,0 +1,349 @@
+.planning-screen {
+  --planning-warning: #874512;
+  --planning-accent: var(--ion-color-primary);
+  --planning-tint: rgba(var(--ion-color-primary-rgb), .07);
+  max-width: 38rem;
+  margin-inline: auto;
+}
+
+:root[data-theme="dark"] .planning-screen {
+  --planning-warning: #ffc284;
+  --planning-tint: rgba(var(--ion-color-primary-rgb), .12);
+}
+
+.planning-section {
+  margin-block: 1.3rem 1.6rem;
+}
+
+.planning-section h2,
+.planning-section h3,
+.planning-section p,
+.planning-section dl,
+.planning-section dd,
+.planning-section ul {
+  margin: 0;
+}
+
+.planning-section li {
+  min-width: 0;
+}
+
+.planning-section ul {
+  list-style: none;
+  padding: 0;
+}
+
+.planning-section__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+  margin-block-end: .55rem;
+}
+
+.planning-section__heading h2 {
+  font-size: 1.18rem;
+  font-weight: 720;
+}
+
+.planning-section__heading ion-icon {
+  color: var(--planning-accent);
+  font-size: 1.15rem;
+}
+
+.planning-budget {
+  padding: .45rem clamp(.65rem, 4vw, 1.2rem) .9rem;
+  --background: linear-gradient(122deg, var(--planning-tint), transparent 85%), var(--kakeibo-surface);
+}
+
+.planning-budget__heading,
+.planning-budget__category-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .4rem;
+}
+
+.planning-budget__heading h3,
+.planning-budget__category-heading h3,
+.planning-recurring__group-title h3 {
+  font-size: .93rem;
+  font-weight: 700;
+}
+
+.planning-budget__controls {
+  display: flex;
+  flex: none;
+}
+
+.planning-budget__amounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem;
+  padding-block: .35rem .72rem;
+}
+
+.planning-budget__amounts > :only-child {
+  grid-column: 1 / -1;
+}
+
+.planning-budget__amounts dt,
+.planning-budget__amounts small,
+.planning-budget__meter span,
+.planning-section__muted,
+.planning-section__details summary small,
+.planning-recurring__entry small,
+.planning-recurring__group-title small,
+.planning-recurring__group-title span,
+.planning-recurring__review p small,
+.planning-recurring__status,
+.planning-review__list small {
+  color: var(--kakeibo-muted);
+  font-size: .77rem;
+}
+
+.planning-budget__amounts dd {
+  font-size: clamp(1.25rem, 6vw, 2rem);
+  font-weight: 740;
+  letter-spacing: -.025em;
+  line-height: 1.24;
+}
+
+.planning-budget__amounts small {
+  letter-spacing: 0;
+  font-weight: 450;
+}
+
+.planning-budget__amounts dd,
+.planning-budget__category-heading strong,
+.planning-recurring__amount,
+.planning-recurring__group-title,
+.planning-review__list strong,
+.planning-budget__meter {
+  font-variant-numeric: tabular-nums;
+}
+
+.planning-screen [data-warning] {
+  color: var(--planning-warning);
+}
+
+.planning-budget__meter {
+  display: grid;
+  gap: .3rem;
+}
+
+.planning-budget__meter progress {
+  appearance: none;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  color: var(--planning-accent);
+}
+
+.planning-budget__meter[data-warning] progress {
+  color: var(--planning-warning);
+}
+
+.planning-budget__meter progress::-webkit-progress-bar {
+  background: var(--kakeibo-border);
+}
+
+.planning-budget__meter progress::-webkit-progress-value {
+  background: currentColor;
+  border-radius: 8px;
+}
+
+.planning-budget__meter progress::-moz-progress-bar {
+  background: currentColor;
+  border-radius: 8px;
+}
+
+.planning-section__toolbar {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: .55rem;
+  margin-block-start: .65rem;
+}
+
+.planning-section__details {
+  margin-block-start: .6rem;
+}
+
+.planning-section__details summary {
+  display: list-item;
+  padding-block: .65rem;
+  border-radius: .35rem;
+  cursor: pointer;
+  font-size: .9rem;
+  font-weight: 650;
+}
+
+.planning-section__details summary:focus-visible {
+  outline: 2px solid var(--planning-accent);
+  outline-offset: 2px;
+}
+
+.planning-section__details summary small {
+  margin-inline-start: .35rem;
+  font-weight: 450;
+}
+
+.planning-budget__categories li {
+  padding-block: .2rem .7rem;
+  border-bottom: 1px solid var(--kakeibo-border);
+}
+
+.planning-budget__category-heading {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.planning-budget__category-heading strong {
+  margin-inline-start: auto;
+  font-size: .86rem;
+}
+
+.planning-budget__category-heading .planning-budget__controls {
+  margin-inline-start: auto;
+}
+
+.planning-recurring__review {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .45rem .7rem;
+  padding: .55rem .7rem;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: .75rem;
+  background: var(--planning-tint);
+  font-size: .86rem;
+}
+
+.planning-recurring__review .ledger-button {
+  width: auto;
+}
+
+.planning-recurring__group {
+  margin-block-start: .75rem;
+}
+
+.planning-recurring__group-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .3rem .7rem;
+  flex-wrap: wrap;
+  padding-block: .35rem;
+  border-bottom: 1px solid var(--kakeibo-border);
+}
+
+.planning-recurring__group-title > div {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.planning-recurring__group-title small {
+  margin-inline-start: .5rem;
+}
+
+.planning-recurring__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, max-content) max-content;
+  gap: .3rem .45rem;
+  align-items: center;
+  padding-block: .32rem;
+  border-bottom: 1px solid var(--kakeibo-border);
+  font-size: .9rem;
+}
+
+.planning-recurring__entry small,
+.planning-recurring__review p small,
+.planning-review__list small {
+  display: block;
+  line-height: 1.5;
+}
+
+.planning-recurring__amount {
+  text-align: end;
+}
+
+.planning-recurring__actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.planning-recurring__actions .ledger-button {
+  min-width: 3rem;
+  width: auto;
+}
+
+.planning-recurring__status {
+  margin-inline: .2rem;
+}
+
+.planning-review__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.planning-review__list > li,
+.planning-review__choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: .55rem;
+  font-size: .91rem;
+}
+
+.planning-review__list > li {
+  min-height: 44px;
+  border-bottom: 1px solid var(--kakeibo-border);
+}
+
+.planning-review__choice {
+  width: 100%;
+  min-height: 44px;
+  padding-block: .3rem;
+  cursor: pointer;
+}
+
+.planning-review__choice input {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--ion-color-primary);
+}
+
+.planning-review__choice span {
+  flex: 1;
+  min-width: 0;
+}
+
+.planning-review__list strong {
+  max-width: 45%;
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .planning-recurring__row {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 0 .45rem;
+  }
+
+  .planning-recurring__amount {
+    grid-row: 2;
+    text-align: start;
+  }
+
+  .planning-recurring__actions {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+}

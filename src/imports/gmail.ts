@@ -99,9 +99,10 @@ const record = (value: unknown): Record<string, unknown> => {
 export function gmailCandidates(value: unknown): GmailCandidate[] {
   const items = record(value).items
   if (!Array.isArray(items) || items.length > 200) throw new Error('Gmailの候補一覧を確認できませんでした')
+  const ids = new Set<string>()
   return items.map((item) => {
     const row = record(item), candidate = record(row.candidate)
-    if (typeof row.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(row.id) ||
+    if (typeof row.id !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(row.id) || ids.has(row.id) ||
         !['card_usage', 'bank_notice', 'card_bill', 'prepaid_charge', 'refund', 'unsupported'].includes(String(candidate.kind)) ||
         !['smbc_card', 'smbc_bank', 'unknown'].includes(String(candidate.provider)) ||
         !['prepaid', 'debit', 'credit', 'unknown'].includes(String(candidate.paymentType)) ||
@@ -113,6 +114,7 @@ export function gmailCandidates(value: unknown): GmailCandidate[] {
         (candidate.subjectHint !== undefined && (typeof candidate.subjectHint !== 'string' || candidate.subjectHint.length > 300)) ||
         !Array.isArray(candidate.warnings) || candidate.warnings.length > 20 || !candidate.warnings.every((warning) => typeof warning === 'string' && warning.length <= 500) ||
         typeof row.createdAt !== 'number' || !Number.isFinite(row.createdAt)) throw new Error('Gmailの入力候補を確認できませんでした')
+    ids.add(row.id)
     return { id: row.id, createdAt: row.createdAt, candidate: candidate as unknown as FinancialMessageCandidate }
   })
 }

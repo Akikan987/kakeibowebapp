@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { IonBadge, IonIcon, IonItem, IonLabel, IonList } from '@ionic/react'
 import { createOutline, personAddOutline, trashOutline } from 'ionicons/icons'
 import { Box, CardContent, Stack, Typography } from '@mui/material'
-import { Button, Card, Divider, Field, LargeTitle, Modal, Notice, Screen, SectionHeader, formatDate, yen } from '../components/ui'
+import { Button, Card, Divider, Field, LargeTitle, Modal, Notice, Screen, SectionHeader, formatDateTime, fromLocalInput, toLocalInput, yen } from '../components/ui'
 import { LedgerIconButton } from '../components/LedgerControls'
+import { SelectField } from '../components/SelectField'
 import { useStore } from '../store'
 import type { Member, MemberBalance, Settlement } from '../types'
+import { MAX_ENTRY_YEN } from '../entries/amount'
 import { SplitInvitations } from '../components/SplitInvitations'
 import { NavigationRow, SectionPageHeader, useSectionNavigation } from '../components/SectionNavigation'
 import { useYenField } from '../components/useYenField'
+import { SplitMemberDetail } from './SplitMemberDetail'
 
 function receivedBalanceText(remaining: number) {
   if (remaining < 0) return `${yen(-remaining)} 多く受け取っています`
@@ -16,20 +19,51 @@ function receivedBalanceText(remaining: number) {
 }
 
 function SettlementDialog({ target, onClose }: { target: MemberBalance; onClose: () => void }) {
-  const { recordSettlement, notify } = useStore()
+  const { recordSettlement, notify, cashAccounts, loggedIn, settlementAccountsSupported } = useStore()
   const [amountText, setAmountText] = useState('')
+  const [openedAt] = useState(() => Date.now())
+  const [receivedAt, setReceivedAt] = useState(() => toLocalInput(openedAt))
+  const [cashAccountId, setCashAccountId] = useState('')
+  const [dateError, setDateError] = useState('')
+  const [accountError, setAccountError] = useState('')
   const [amountToConfirm, setAmountToConfirm] = useState<number | null>(null)
   const savingRef = useRef(false)
   const [saving, setSaving] = useState(false)
-  const amountField = useYenField(amountText, setAmountText)
+  const amountField = useYenField(amountText, setAmountText, { max: MAX_ENTRY_YEN })
   const available = Math.max(0, target.remaining)
+  const accountSelectionSupported = !loggedIn || settlementAccountsSupported
+  const selectedAccount = cashAccounts.find((account) => account.id === cashAccountId)
 
-  const save = async (amount: number) => {
+  const save = async (amount: number, confirmed = false) => {
     if (savingRef.current) return
+    const now = Date.now()
+    const dateMillis = receivedAt === toLocalInput(openedAt) ? openedAt : fromLocalInput(receivedAt)
+    if (!Number.isFinite(dateMillis) || dateMillis <= 0 || toLocalInput(dateMillis) !== receivedAt || dateMillis > now) {
+      setDateError('現在までの受取日時を入力してください。')
+      setAmountToConfirm(null)
+      return
+    }
+    if (cashAccountId && (!accountSelectionSupported || !selectedAccount)) {
+      setAccountError('選んだ口座・財布を利用できません。受取先を確認してください。')
+      if (!accountSelectionSupported) setCashAccountId('')
+      setAmountToConfirm(null)
+      return
+    }
+    if (selectedAccount && dateMillis < selectedAccount.openedAtMillis) {
+      setDateError(`口座・財布に反映する場合は、開始日時（${formatDateTime(selectedAccount.openedAtMillis)}）以降を指定してください。`)
+      setAmountToConfirm(null)
+      return
+    }
+    setDateError('')
+    setAccountError('')
+    if (amount > available && !confirmed) {
+      setAmountToConfirm(amount)
+      return
+    }
     savingRef.current = true
     setSaving(true)
     try {
-      if (await recordSettlement(target.memberId, amount)) onClose()
+      if (await recordSettlement(target.memberId, amount, { dateMillis, cashAccountId: cashAccountId || undefined })) onClose()
     } catch {
       notify('清算の記録に失敗しました。清算履歴を確認してください。', 'error')
     } finally {
@@ -38,7 +72,7 @@ function SettlementDialog({ target, onClose }: { target: MemberBalance; onClose:
     }
   }
 
-  return <Modal title={`${target.name} から清算された額`} dismissible={!saving} onClose={() => { if (!savingRef.current) onClose() }}>
+  return <Modal title={`${target.name} からの清算を記録`} dismissible={!saving} onClose={() => { if (!savingRef.current) onClose() }}>
     <Stack spacing={2}>
       <Typography fontWeight={600}>{receivedBalanceText(target.remaining)}</Typography>
       {amountToConfirm !== null ? <>
@@ -47,25 +81,39 @@ function SettlementDialog({ target, onClose }: { target: MemberBalance; onClose:
             ? `記録する額（${yen(amountToConfirm)}）が残額（${yen(available)}）を超えています。このまま記録しますか？`
             : `残額が変わりました。${yen(amountToConfirm)}を記録しますか？`}
         </Notice>
+        <Typography variant="body2" color="text.secondary">{receivedAt.replace('T', ' ')} ・ {selectedAccount?.name ?? '口座・財布は未指定'}</Typography>
         <Stack direction="row" spacing={1.5}>
           <Button variant="outline" autoFocus disabled={saving} onClick={() => setAmountToConfirm(null)}>入力に戻る</Button>
-          <Button disabled={saving} onClick={() => void save(amountToConfirm)}>このまま記録</Button>
+          <Button disabled={saving} onClick={() => void save(amountToConfirm, true)}>このまま記録</Button>
         </Stack>
       </> : <>
         <Field label="金額（円）" autoFocus disabled={saving} {...amountField.field} />
         <Button
           variant="outline"
           sx={{ alignSelf: 'flex-start', width: 'auto' }}
-          disabled={available === 0 || saving}
+          disabled={available === 0 || available > MAX_ENTRY_YEN || saving}
           onClick={() => setAmountText(String(available))}
         >全額（{yen(available)}）</Button>
+        <Field
+          label="受取日時" type="datetime-local" value={receivedAt} max={toLocalInput(Date.now())}
+          error={!!dateError} helperText={dateError || undefined} disabled={saving}
+          onChange={(event) => { setReceivedAt(event.target.value); setDateError('') }}
+        />
+        {accountSelectionSupported && (cashAccounts.length > 0 || cashAccountId) ? <SelectField
+          label="受取口座・財布" value={cashAccountId} disabled={saving} aria-invalid={!!accountError}
+          onChange={(id) => { setCashAccountId(id); setAccountError(''); setDateError('') }}
+        >
+          <option value="">未指定（残高には反映しない）</option>
+          {cashAccountId && !selectedAccount && <option value={cashAccountId} disabled>削除済みの口座・財布</option>}
+          {cashAccounts.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+        </SelectField> : !accountSelectionSupported && cashAccounts.length > 0 &&
+          <Typography variant="caption" color="text.secondary">同期先が対応すると、受取口座・財布を指定できます。</Typography>}
+        {accountError && <Typography role="alert" variant="caption" color="error.main">{accountError}</Typography>}
         <Stack direction="row" spacing={1.5}>
           <Button variant="outline" disabled={saving} onClick={onClose}>キャンセル</Button>
           <Button disabled={saving} onClick={() => {
             const amount = amountField.validate()
-            if (amount === undefined) return
-            if (amount > available) setAmountToConfirm(amount)
-            else void save(amount)
+            if (amount !== undefined) void save(amount)
           }}>記録</Button>
         </Stack>
       </>}
@@ -75,11 +123,12 @@ function SettlementDialog({ target, onClose }: { target: MemberBalance; onClose:
 
 export function SplitScreen({ onParentChange }: { onParentChange: (label: string | null) => void }) {
   const s = useStore()
-  const { section, parentSection, openSection } = useSectionNavigation<'overview' | 'members' | 'sharing' | 'history'>('overview')
+  const { section, parentSection, openSection } = useSectionNavigation<'overview' | 'members' | 'memberDetail' | 'sharing' | 'history'>('overview')
   const [newMember, setNewMember] = useState('')
   const [renameTarget, setRenameTarget] = useState<Member | null>(null)
   const [renameText, setRenameText] = useState('')
   const [pendingMemberDelete, setPendingMemberDelete] = useState<Member | null>(null)
+  const [detailMemberId, setDetailMemberId] = useState<string | null>(null)
   const [settleMemberId, setSettleMemberId] = useState<string | null>(null)
   const [pendingDelete, setPendingDelete] = useState<Settlement | null>(null)
 
@@ -89,13 +138,19 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
     setSettleMemberId(null); setPendingDelete(null)
   }, [section])
   const outstanding = s.balances.filter((balance) => balance.remaining !== 0)
+  const detailBalance = s.balances.find((balance) => balance.memberId === detailMemberId)
   const settleTarget = s.balances.find((balance) => balance.memberId === settleMemberId)
   const payable = s.debts.filter((debt) => debt.remaining !== 0)
   const pendingInvitations = s.invitations.filter((row) => row.direction === 'incoming' && row.status === 'pending').length
+  const sectionTitles = { overview: '割り勘', members: 'メンバー', memberDetail: detailBalance?.name ?? '割り勘の明細', sharing: '共有の招待・承認', history: '清算履歴' }
+  const openMemberDetail = (memberId: string) => {
+    setDetailMemberId(memberId)
+    openSection('memberDetail')
+  }
 
   return (
     <Screen>
-      {section === 'overview' ? <LargeTitle>割り勘</LargeTitle> : <SectionPageHeader title={section === 'members' ? 'メンバー' : section === 'sharing' ? '共有の招待・承認' : '清算履歴'} parentLabel={parentSection === 'members' ? 'メンバー' : '割り勘'} onParentChange={onParentChange} />}
+      {section === 'overview' ? <LargeTitle>割り勘</LargeTitle> : <SectionPageHeader title={sectionTitles[section]} parentLabel={sectionTitles[parentSection]} onParentChange={onParentChange} />}
       {section === 'overview' && <>
       {payable.length > 0 && <>
         <SectionHeader>あなたが払う分</SectionHeader>
@@ -115,6 +170,7 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
             <Typography variant="h6" color={balance.remaining > 0 ? 'success.main' : 'text.secondary'}>{receivedBalanceText(balance.remaining)}</Typography>
             <Typography variant="body2" color="text.secondary">割当 {yen(balance.charged)} ・ 清算済 {yen(balance.settled)}</Typography>
             <Stack direction="row" alignItems="center" justifyContent="flex-end" spacing={0.5}>
+              <Button variant="outline" aria-label={`${balance.name}の明細`} onClick={() => openMemberDetail(balance.memberId)} sx={{ width: 'auto' }}>明細</Button>
               <Button variant="text" onClick={() => setSettleMemberId(balance.memberId)} sx={{ width: 'auto' }}>清算</Button>
             </Stack>
           </Stack>
@@ -122,7 +178,7 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
       })}</Card> : payable.length === 0 && <Card><CardContent><Typography fontWeight={600}>未清算の割り勘はありません</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{s.members.length ? '清算済みの相手は「メンバー」から確認できます。' : 'メンバーを追加し、支出の登録画面から負担額を割り当てられます。'}</Typography></CardContent></Card>}
       <SectionHeader>管理・履歴</SectionHeader>
       <Card>
-        <NavigationRow title="メンバー" description="追加・名前の変更・相手ごとの残額" badge={`${s.members.length}人`} onClick={() => openSection('members')} /><Divider />
+        <NavigationRow title="メンバー" description="追加・名前の変更・相手ごとの明細" badge={`${s.members.length}人`} onClick={() => openSection('members')} /><Divider />
         <NavigationRow title="共有の招待・承認" description={pendingInvitations ? `招待が${pendingInvitations}件届いています` : '招待を送る・共有状況を確認する'} badge={pendingInvitations || undefined} onClick={() => openSection('sharing')} /><Divider />
         <NavigationRow title="清算履歴" description="受け取った記録を確認する" badge={s.settlements.length} onClick={() => openSection('history')} />
       </Card>
@@ -139,6 +195,7 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
           </Stack>
           <Typography variant="body2" color="text.secondary">{receivedBalanceText(balance?.remaining ?? 0)}</Typography>
           <Stack direction="row" justifyContent="flex-end" spacing={0.5}>
+            {balance && <Button variant="outline" aria-label={`${member.name}の明細`} sx={{ width: 'auto' }} onClick={() => openMemberDetail(balance.memberId)}>明細</Button>}
             {balance && <Button variant="text" sx={{ width: 'auto' }} onClick={() => setSettleMemberId(balance.memberId)}>清算</Button>}
             <LedgerIconButton label={`${member.name}を編集`} icon={createOutline} onClick={() => { setRenameTarget(member); setRenameText(member.name) }} />
             <LedgerIconButton label={`${member.name}を削除`} icon={trashOutline} color="danger" onClick={() => setPendingMemberDelete(member)} />
@@ -151,6 +208,10 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
       <Button variant="text" onClick={() => openSection('sharing')}>共有の招待・承認へ</Button>
       </>}
 
+      {section === 'memberDetail' && (detailBalance
+        ? <SplitMemberDetail key={detailBalance.memberId} balance={detailBalance} onSettle={() => setSettleMemberId(detailBalance.memberId)} />
+        : <Typography color="text.secondary">メンバーが見つかりません。</Typography>)}
+
       {section === 'history' && <>
         {s.settlements.length ? <Card>
           <IonList className="ledger-list" role="list">
@@ -158,7 +219,7 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
               <IonItem key={settlement.id} role="listitem" lines={index === s.settlements.length - 1 ? 'none' : 'full'}>
                 <IonLabel className="ion-text-wrap">
                   <h2>{s.memberName(settlement.memberId)}</h2>
-                  <p>{formatDate(settlement.dateMillis)}</p>
+                  <p>{formatDateTime(settlement.dateMillis)}{settlement.cashAccountId && ` ・ ${s.cashAccounts.find((account) => account.id === settlement.cashAccountId)?.name ?? '削除済みの口座・財布'}`}</p>
                   <Typography fontWeight={600} color="success.main">{yen(settlement.amountYen)}</Typography>
                 </IonLabel>
                 <span slot="end">

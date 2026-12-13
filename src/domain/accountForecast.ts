@@ -1,5 +1,5 @@
 import { accountLedger } from '../finance/ledger.ts'
-import type { AccountTransfer, CardStatement, CardWithdrawal, CashAccount, Expense, ExpenseRefund, PaymentMethod, PrepaidCharge } from '../types.ts'
+import type { AccountTransfer, CardStatement, CardWithdrawal, CashAccount, Expense, ExpenseRefund, PaymentMethod, PrepaidCharge, Settlement } from '../types.ts'
 import { buildWithdrawalSchedule, withdrawalKey } from './paymentOverview.ts'
 
 type EventStatus = 'recorded' | 'confirmed' | 'estimated'
@@ -14,6 +14,7 @@ interface ForecastEvent {
 }
 
 interface ForecastData {
+  settlements?: Settlement[]
   cashAccounts: CashAccount[]
   expenses: Expense[]
   prepaidCharges: PrepaidCharge[]
@@ -96,7 +97,7 @@ export function buildAccountForecast(data: ForecastData, asOf: number, year: num
 
   for (const account of accounts) {
     const opened = account.openedAtMillis <= asOf
-    const { entries } = accountLedger(account, data.expenses, data.prepaidCharges, statements, data.accountTransfers, data.expenseRefunds, endExclusive - 1)
+    const { entries } = accountLedger(account, data.expenses, data.prepaidCharges, statements, data.accountTransfers, data.expenseRefunds, endExclusive - 1, data.settlements)
     if (opened) balances.set(account.id, account.openingBalanceYen)
     else addChange(account.openedAtMillis, account.id, account.openingBalanceYen)
     for (const entry of entries) {
