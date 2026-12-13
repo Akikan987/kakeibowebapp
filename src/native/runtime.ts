@@ -23,7 +23,7 @@ export interface GmailPushBridge {
 }
 interface DevicePlugin extends GmailPushBridge {
   addListener(event: 'gmailPushRefresh', callback: () => void): Promise<PluginListenerHandle>
-  notificationCommand(options: { command: string; ids?: string[]; dark?: boolean }): Promise<unknown>
+  notificationCommand(options: { command: string; ids?: string[]; dark?: boolean; navigationSurface?: boolean }): Promise<unknown>
   setOwner(options: { owner: string }): Promise<void>
   confirmEntry(): Promise<void>
   clearPrivateData(): Promise<void>

@@ -57,7 +57,7 @@ const pending = new Map<string, { resolve: (value: unknown) => void; reject: (er
 let bound: NativeBridge | undefined
 const commands = new Set(['status', 'enable', 'disable', 'openNotificationSettings', 'readPending', 'ack', 'appearance'])
 
-export function nativeNotificationCommand(command: string, extra: { ids?: string[]; dark?: boolean } = {}): Promise<unknown> {
+export function nativeNotificationCommand(command: string, extra: { ids?: string[]; dark?: boolean; navigationSurface?: boolean } = {}): Promise<unknown> {
   if (isHybridAndroid() && commands.has(command)) return KakeiboDevice.notificationCommand({ command, ...extra })
   const bridge = typeof window !== 'undefined' ? window.KakeiboNative : undefined
   if (!bridge || !commands.has(command)) return Promise.reject(new Error('Androidアプリ版で利用できます'))

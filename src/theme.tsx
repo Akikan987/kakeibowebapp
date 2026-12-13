@@ -14,11 +14,10 @@ import {
 } from '@mui/material'
 import { glassBackdrop, glassSurface } from './glass'
 import { designMotion, pressFeedback } from './design'
-import { isAndroidNative, nativeNotificationCommand } from './native/notifications'
 
 const BRAND_BLUE = '#0066CC'
 const THEME_STORAGE_KEY = 'kakeibo.theme'
-const LIGHT_BACKGROUND = '#F5F5F7'
+const LIGHT_BACKGROUND = '#EDF1F7'
 const DARK_BACKGROUND = '#091324'
 
 export type AppThemeMode = 'system' | 'light' | 'dark'
@@ -65,7 +64,6 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.theme = resolvedMode
     document.documentElement.style.backgroundColor = background
     document.body.style.backgroundColor = background
-    if (isAndroidNative()) void nativeNotificationCommand('appearance', { dark: isDark }).catch(() => { /* Older shells keep a safe dark fallback. */ })
   }, [isDark, resolvedMode])
 
   const theme = useMemo(

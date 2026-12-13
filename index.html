@@ -5,7 +5,7 @@
     <meta name="kakeibo-ledger-format" content="2" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <!-- 古いAndroid PWAも読み取れるよう、media属性なし・ダーク初期値の1要素にする -->
-    <meta id="theme-color" name="theme-color" content="#101418" />
+    <meta id="theme-color" name="theme-color" content="#091324" />
     <meta name="color-scheme" content="light dark" />
     <meta name="description" content="収入と支出を記録して、割り勘もできる家計簿アプリ" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,7 +20,7 @@
         const dark =
           saved === 'dark' ||
           (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
-        const background = dark ? '#101418' : '#F5F5F7'
+        const background = dark ? '#091324' : '#EDF1F7'
         document.querySelector('#theme-color').content = background
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
         document.documentElement.dataset.theme = dark ? 'dark' : 'light'

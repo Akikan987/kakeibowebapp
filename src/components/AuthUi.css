@@ -1,10 +1,10 @@
 .auth-page {
   width: min(100%, 560px);
   margin-inline: auto;
-  padding: max(24px, env(safe-area-inset-top, 0px))
-    max(14px, env(safe-area-inset-right, 0px))
-    max(16px, env(safe-area-inset-bottom, 0px))
-    max(14px, env(safe-area-inset-left, 0px));
+  padding: calc(24px + var(--kakeibo-safe-top))
+    calc(14px + var(--kakeibo-safe-right))
+    calc(16px + var(--kakeibo-safe-bottom))
+    calc(14px + var(--kakeibo-safe-left));
   overflow-wrap: anywhere;
 }
 

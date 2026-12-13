@@ -10,7 +10,7 @@ import { TYPE_EXPENSE, TYPE_INCOME, now } from './types'
 import { useAppTheme } from './theme'
 import { BACK_EXIT_WINDOW_MS, createBackNavigation } from './backNavigation'
 import { requestSectionBack } from './sectionNavigation'
-import { nativeNotificationCommand } from './native/notifications'
+import { isAndroidNative, nativeNotificationCommand } from './native/notifications'
 import { createGmailCompletion, GMAIL_COMPLETION_KEY, gmailCandidateAction, gmailCompletionPending, gmailOpenReason, type GmailOpenReason } from './imports/gmail'
 import { prefetchScreenAssets } from './screenPrefetch'
 import { isHybridNative, isHybridAndroid, KakeiboDevice } from './native/runtime'
@@ -63,6 +63,20 @@ export default function App() {
     : null
   const initialTab: Tab = shortcutDraft ? 'add' : shortcut === 'withdrawals' ? 'payments' : lastTab
   const [tab, setTab] = useState<Tab>(initialTab)
+  const hasTabBar = s.hasEntered && socialCallback !== 'complete' && socialCallback !== 'error' && tab !== 'add'
+  useEffect(() => {
+    if (!isAndroidNative()) return
+    const desktop = window.matchMedia('(min-width: 1024px)')
+    const update = () => {
+      void nativeNotificationCommand('appearance', {
+        dark: resolvedMode === 'dark',
+        navigationSurface: hasTabBar && !desktop.matches,
+      }).catch(() => { /* Older Android builds keep their system colors. */ })
+    }
+    update()
+    desktop.addEventListener('change', update)
+    return () => desktop.removeEventListener('change', update)
+  }, [hasTabBar, resolvedMode])
   const [settingsReturnTab, setSettingsReturnTab] = useState<Exclude<Tab, 'settings'>>(shortcutDraft ? lastTab : initialTab)
   const [sectionParentLabel, setSectionParentLabel] = useState<string | null>(null)
   const [settingsPageRequest, setSettingsPageRequest] = useState<{ section: SettingsDestination; revision: number }>({ section: 'index', revision: 0 })

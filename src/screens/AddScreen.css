@@ -362,7 +362,7 @@
   z-index: 2;
   bottom: var(--entry-keyboard-overlap, 0px);
   flex-shrink: 0;
-  padding: 8px clamp(12px, 3.8vw, 22px) max(10px, env(safe-area-inset-bottom, 0px));
+  padding: 8px clamp(12px, 3.8vw, 22px) calc(10px + max(0px, var(--kakeibo-safe-bottom) - var(--entry-keyboard-overlap, 0px)));
   background: var(--kakeibo-page-bg);
   box-shadow: none;
 }

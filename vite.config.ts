@@ -72,11 +72,11 @@ export default defineConfig(({ mode }) => ({
         start_url: '/',
         scope: '/',
         display: 'standalone',
-        background_color: '#101418',
+        background_color: '#091324',
         // 一部のAndroid WebAPKはHTML側のtheme-color更新を反映しないため、
         // 読めない白文字にならないダーク色を安全なフォールバックにする。
         // 対応端末ではindex.htmlのtheme-colorが選択中のテーマに上書きする。
-        theme_color: '#101418',
+        theme_color: '#091324',
         shortcuts: [
           {
             name: '支出を追加',

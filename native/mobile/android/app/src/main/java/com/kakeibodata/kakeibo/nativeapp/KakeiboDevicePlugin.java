@@ -2,10 +2,8 @@ package com.kakeibodata.kakeibo.nativeapp;
 
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.graphics.Color;
 import android.os.Build;
 import android.provider.Settings;
-import android.view.View;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -101,17 +99,9 @@ public final class KakeiboDevicePlugin extends Plugin {
                 case "appearance":
                     Boolean dark = call.getBoolean("dark");
                     if (dark == null) { call.reject("表示テーマを確認できませんでした"); return; }
+                    boolean navigationSurface = call.getBoolean("navigationSurface", false);
                     getActivity().runOnUiThread(() -> {
-                        int color = Color.parseColor(dark ? "#101418" : "#F5F5F7");
-                        getActivity().getWindow().setStatusBarColor(color);
-                        getActivity().getWindow().setNavigationBarColor(color);
-                        if (Build.VERSION.SDK_INT >= 30) {
-                            android.view.WindowInsetsController bars = getActivity().getWindow().getInsetsController();
-                            if (bars != null) {
-                                int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                                bars.setSystemBarsAppearance(dark ? 0 : light, light);
-                            }
-                        } else getActivity().getWindow().getDecorView().setSystemUiVisibility(dark ? 0 : View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+                        ((MainActivity) getActivity()).updateSystemBarAppearance(dark, navigationSurface);
                         call.resolve(new JSObject().put("updated", true));
                     });
                     break;

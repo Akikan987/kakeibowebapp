@@ -194,8 +194,14 @@
 }
 
 .ledger-modal {
-  --ledger-modal-height: calc(100dvh - max(16px, var(--ion-safe-area-top)) - max(16px, var(--ion-safe-area-bottom)));
-  --width: min(440px, calc(100vw - max(24px, var(--ion-safe-area-left)) - max(24px, var(--ion-safe-area-right))));
+  --modal-top: max(16px, var(--kakeibo-safe-top));
+  --modal-bottom: max(16px, var(--kakeibo-safe-bottom));
+  --modal-left: max(20px, var(--kakeibo-safe-left));
+  --modal-right: max(20px, var(--kakeibo-safe-right));
+  --ledger-modal-height: calc(100dvh - var(--modal-top) - var(--modal-bottom));
+  --width: min(440px, calc(100dvw - var(--modal-left) - var(--modal-right)));
+  box-sizing: border-box;
+  padding: var(--modal-top) var(--modal-right) var(--modal-bottom) var(--modal-left);
   --height: auto;
   --max-height: var(--ledger-modal-height);
   --border-radius: 16px;
@@ -235,19 +241,19 @@
   font-size: 1.125rem;
   font-weight: 700;
   line-height: 1.45;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
 .ledger-dialog-content {
   min-height: 0;
-  max-height: 70dvh;
   overflow: auto;
   overscroll-behavior: contain;
   padding: 16px 18px 20px;
 }
 
 .ledger-toast {
-  --width: min(540px, calc(100% - 28px));
+  --width: min(540px, calc(100% - 28px - 2 * max(var(--kakeibo-safe-left), var(--kakeibo-safe-right))));
   --border-radius: 10px;
 }
 

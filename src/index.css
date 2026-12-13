@@ -79,10 +79,15 @@ input[type="number"] {
   --ion-background-color: var(--kakeibo-surface);
   --ion-text-color: var(--kakeibo-text);
   --ion-font-family: inherit;
-  --ion-safe-area-top: env(safe-area-inset-top, 0px);
-  --ion-safe-area-bottom: env(safe-area-inset-bottom, 0px);
-  --ion-safe-area-left: env(safe-area-inset-left, 0px);
-  --ion-safe-area-right: env(safe-area-inset-right, 0px);
+  /* The app shell owns this spacing. Ionic overlays can still use their own inset aliases. */
+  --kakeibo-safe-top: env(safe-area-inset-top, 0px);
+  --kakeibo-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --kakeibo-safe-left: env(safe-area-inset-left, 0px);
+  --kakeibo-safe-right: env(safe-area-inset-right, 0px);
+  --ion-safe-area-top: var(--kakeibo-safe-top);
+  --ion-safe-area-bottom: var(--kakeibo-safe-bottom);
+  --ion-safe-area-left: var(--kakeibo-safe-left);
+  --ion-safe-area-right: var(--kakeibo-safe-right);
 }
 
 :root[data-theme="dark"] {
@@ -107,6 +112,7 @@ input[type="number"] {
 }
 
 .kakeibo-app {
+  --kakeibo-leading-inset: var(--kakeibo-safe-left);
   height: 100dvh;
   background: var(--kakeibo-page-bg);
   color: var(--kakeibo-text);
@@ -114,9 +120,14 @@ input[type="number"] {
 
 .kakeibo-header {
   flex-shrink: 0;
+  padding-top: var(--kakeibo-safe-top);
+  background: var(--kakeibo-page-bg);
 }
 
 .kakeibo-header ion-toolbar {
+  --ion-safe-area-top: 0px;
+  --ion-safe-area-left: 0px;
+  --ion-safe-area-right: 0px;
   --background: var(--kakeibo-toolbar-bg);
   --color: #fff;
   --min-height: 56px;
@@ -131,7 +142,7 @@ input[type="number"] {
   max-width: var(--kakeibo-content-width);
   min-height: 56px;
   margin: 0 auto;
-  padding-inline: max(12px, var(--ion-safe-area-left)) max(12px, var(--ion-safe-area-right));
+  padding-inline: calc(12px + var(--kakeibo-leading-inset)) calc(12px + var(--kakeibo-safe-right));
 }
 
 .kakeibo-toolbar-title {
@@ -190,7 +201,7 @@ input[type="number"] {
   width: 100%;
   max-width: var(--kakeibo-content-width);
   margin-inline: auto;
-  padding-inline: var(--ion-safe-area-left) var(--ion-safe-area-right);
+  padding-inline: var(--kakeibo-leading-inset) var(--kakeibo-safe-right);
 }
 
 .kakeibo-app:not([data-screen="add"]) .kakeibo-content-inner {
@@ -205,6 +216,7 @@ input[type="number"] {
 
 .kakeibo-navigation {
   flex-shrink: 0;
+  padding: 0 var(--kakeibo-safe-right) var(--kakeibo-safe-bottom) var(--kakeibo-safe-left);
   background: var(--kakeibo-surface);
   border-top: 1px solid var(--kakeibo-border);
 }
@@ -216,6 +228,9 @@ input[type="number"] {
 }
 
 .kakeibo-navigation ion-tab-bar {
+  --ion-safe-area-bottom: 0px;
+  --ion-safe-area-left: 0px;
+  --ion-safe-area-right: 0px;
   --background: var(--kakeibo-surface);
   --border: 0;
   --color: var(--kakeibo-muted);
@@ -277,18 +292,19 @@ input[type="number"] {
 }
 .ledger-sidebar { display: none; }
 .kakeibo-app :focus-visible { outline: 2px solid var(--ion-color-primary); outline-offset: 2px; }
-.kakeibo-app[data-screen="home"] .kakeibo-content-inner {
-  padding-top: var(--ion-safe-area-top);
+.kakeibo-app[data-screen="home"] {
+  padding-top: var(--kakeibo-safe-top);
 }
 
 @media (min-width: 1024px) {
   .kakeibo-app:not([data-screen="add"]) {
-    --sidebar: clamp(184px, 16vw, 244px);
+    --sidebar: calc(clamp(184px, 16vw, 244px) + var(--kakeibo-safe-left));
+    --kakeibo-leading-inset: 0px;
     --kakeibo-content-width: 820px;
     padding-inline-start: var(--sidebar);
   }
   .kakeibo-app[data-screen="home"] .kakeibo-content-inner { max-width: 1400px; }
-  .kakeibo-navigation { height: 0; border: none; }
+  .kakeibo-navigation { height: 0; border: none; padding: 0; }
   .ledger-sidebar {
     position: absolute;
     inset: 0 auto 0 0;
@@ -299,12 +315,15 @@ input[type="number"] {
     background: var(--kakeibo-surface);
   }
   .kakeibo-navigation-inner { display: none; }
+  .kakeibo-app:not([data-screen="add"]) .kakeibo-content-inner {
+    padding-bottom: calc(16px + var(--kakeibo-safe-bottom));
+  }
   .ledger-sidebar {
     display: flex;
     flex-direction: column;
     min-height: 100%;
     gap: 6px;
-    padding: max(22px, var(--ion-safe-area-top)) 14px max(16px, var(--ion-safe-area-bottom));
+    padding: calc(22px + var(--kakeibo-safe-top)) 14px calc(16px + var(--kakeibo-safe-bottom)) calc(14px + var(--kakeibo-safe-left));
   }
   .ledger-wordmark, .ledger-sidebar button {
     display: flex;
