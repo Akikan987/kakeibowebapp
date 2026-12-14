@@ -6,10 +6,12 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.res.Configuration;
 import android.graphics.Canvas;
+import android.graphics.Color;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -50,6 +52,8 @@ public class MainActivity extends BridgeActivity {
 
     private void adjustWebViewInsets() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return;
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        setTransparentSystemBars();
         WebView webView = getBridge().getWebView();
         ((View) webView.getParent()).setBackground(systemBarBackground);
         getWindow().setNavigationBarContrastEnforced(false);
@@ -74,6 +78,9 @@ public class MainActivity extends BridgeActivity {
         int pageColor = dark ? 0xff091324 : 0xffedf1f7;
         int bottomColor = navigationSurface ? (dark ? 0xff101e33 : 0xffffffff) : pageColor;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            // The window also covers the area outside the WebView parent's bounds.
+            // Its lower edge must use the same color as the visible navigation surface.
+            getWindow().setBackgroundDrawable(new ColorDrawable(bottomColor));
             systemBarBackground.setColors(pageColor, bottomColor);
         } else {
             updateLegacySystemBarColors(pageColor, bottomColor);
@@ -81,6 +88,12 @@ public class MainActivity extends BridgeActivity {
         WindowInsetsControllerCompat bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         bars.setAppearanceLightStatusBars(!dark);
         bars.setAppearanceLightNavigationBars(!dark);
+    }
+
+    @SuppressWarnings("deprecation")
+    private void setTransparentSystemBars() {
+        getWindow().setStatusBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
     }
 
     @SuppressWarnings("deprecation")
