@@ -64,6 +64,47 @@ export default function App() {
   const initialTab: Tab = shortcutDraft ? 'add' : shortcut === 'withdrawals' ? 'payments' : lastTab
   const [tab, setTab] = useState<Tab>(initialTab)
   const hasTabBar = s.hasEntered && socialCallback !== 'complete' && socialCallback !== 'error' && tab !== 'add'
+  useLayoutEffect(() => {
+    const root = document.documentElement
+    root.toggleAttribute('data-ledger-tabs', hasTabBar)
+    const mode = window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)')
+    // Older iOS releases expose Home Screen launches through navigator.standalone.
+    const updateMode = () => root.toggleAttribute('data-standalone-web',
+      mode.matches || (navigator as Navigator & { standalone?: boolean }).standalone === true)
+    updateMode()
+    mode.addEventListener('change', updateMode)
+    return () => {
+      mode.removeEventListener('change', updateMode)
+      root.removeAttribute('data-ledger-tabs')
+      root.removeAttribute('data-standalone-web')
+    }
+  }, [hasTabBar])
+  useEffect(() => {
+    const themeColor = document.querySelector('#theme-color')
+    const standalone = window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)')
+    const compact = window.matchMedia('(width < 1024px)')
+    const androidWeb = /Android/i.test(navigator.userAgent) && !isAndroidNative()
+    const update = () => {
+      const navigation = document.querySelector('.kakeibo-navigation')
+      // When Chrome reserves its own bottom bar, it can use theme-color.
+      // In edge-to-edge mode the page already paints directly under it.
+      const chromeOwnsBottom = androidWeb && standalone.matches && compact.matches &&
+        hasTabBar && navigation && parseFloat(getComputedStyle(navigation).paddingBottom) === 0
+      const root = getComputedStyle(document.documentElement)
+      const color = root.getPropertyValue(chromeOwnsBottom ? '--kakeibo-surface' : '--kakeibo-page-bg')
+      themeColor?.setAttribute('content', color.trim())
+    }
+    update()
+    if (!androidWeb) return
+    standalone.addEventListener('change', update)
+    compact.addEventListener('change', update)
+    window.addEventListener('resize', update)
+    return () => {
+      standalone.removeEventListener('change', update)
+      compact.removeEventListener('change', update)
+      window.removeEventListener('resize', update)
+    }
+  }, [hasTabBar, resolvedMode])
   useEffect(() => {
     if (!isAndroidNative()) return
     const desktop = window.matchMedia('(min-width: 1024px)')

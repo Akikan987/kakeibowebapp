@@ -1,7 +1,7 @@
 import {
   createContext,
   useContext,
-  useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -55,16 +55,10 @@ export function AppThemeProvider({ children }: { children: ReactNode }) {
     else localStorage.setItem(THEME_STORAGE_KEY, nextMode)
   }
 
-  useEffect(() => {
-    const background = isDark ? DARK_BACKGROUND : LIGHT_BACKGROUND
-    document
-      .querySelector('#theme-color')
-      ?.setAttribute('content', background)
+  useLayoutEffect(() => {
     document.documentElement.style.colorScheme = resolvedMode
     document.documentElement.dataset.theme = resolvedMode
-    document.documentElement.style.backgroundColor = background
-    document.body.style.backgroundColor = background
-  }, [isDark, resolvedMode])
+  }, [resolvedMode])
 
   const theme = useMemo(
     () =>

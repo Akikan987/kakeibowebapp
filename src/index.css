@@ -64,6 +64,7 @@ input[type="number"] {
 /* Ionic controls share the ledger theme. Other surfaces keep their own tokens. */
 :root {
   --kakeibo-page-bg: #edf1f7;
+  --kakeibo-window-bg: var(--kakeibo-page-bg);
   --kakeibo-surface: #fff;
   --kakeibo-text: #1d1d1f;
   --kakeibo-muted: #555e6d;
@@ -109,6 +110,20 @@ input[type="number"] {
   --ion-color-danger-contrast-rgb: 54, 20, 20;
   --ion-color-danger-shade: #e07575;
   --ion-color-danger-tint: #ff9191;
+}
+
+/* Some standalone browsers paint outside the layout viewport with the canvas color.
+   Keep that background matched to the navigation; the app itself covers the page area. */
+html[data-theme] body {
+  background-color: var(--kakeibo-window-bg);
+}
+
+@media (width < 1024px) {
+  html[data-ledger-tabs][data-standalone-web] {
+    --kakeibo-window-bg: var(--kakeibo-surface);
+  }
+
+
 }
 
 .kakeibo-app {
