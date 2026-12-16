@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { IonAccordion, IonAccordionGroup, IonChip, IonItem, IonLabel } from '@ionic/react'
 import { Box, Stack, Typography } from '@mui/material'
 import { Button, Notice, Card, Divider, Modal, SectionHeader, yen } from './ui'
@@ -11,10 +11,19 @@ export function WithdrawalStatus({ status }: { status: ScheduledWithdrawal['stat
 }
 
 function Total({ label, value }: { label: string; value: ReturnType<typeof paymentOverview>['week'] }) {
-  return <Box><Typography variant="body2" color="text.secondary">{label}</Typography><Typography variant="h6">{yen(value.total)}</Typography><Typography variant="caption" color="text.secondary">確定 {yen(value.confirmed)} / 見込み {yen(value.estimated)}</Typography></Box>
+  return <Box>
+    <Typography variant="body2" color="text.secondary">{label}</Typography>
+    <Typography variant="h6">{yen(value.total)}</Typography>
+    <Typography variant="caption" color="text.secondary" component="div">確定 {yen(value.confirmed)} ・ 見込み {yen(value.estimated)}</Typography>
+  </Box>
 }
 
-export function PaymentOverview({ schedule, onSelect, initialLimit = 12 }: { schedule: ScheduledWithdrawal[]; onSelect: (row: ScheduledWithdrawal) => void; initialLimit?: number }) {
+export function PaymentOverview({ schedule, onSelect, initialLimit = 12, children }: {
+  schedule: ScheduledWithdrawal[]
+  onSelect: (row: ScheduledWithdrawal) => void
+  initialLimit?: number
+  children: ReactNode
+}) {
   const [timestamp, setTimestamp] = useState(Date.now)
   const [limit, setLimit] = useState(initialLimit)
   const [pastLimit, setPastLimit] = useState(12)
@@ -30,24 +39,33 @@ export function PaymentOverview({ schedule, onSelect, initialLimit = 12 }: { sch
     <Stack slot="end" alignItems="flex-end" sx={{ my: 1 }}><Typography fontWeight={600}>{yen(row.amountYen)}</Typography><WithdrawalStatus status={row.status} /></Stack>
   </IonItem>)
   return <>
-    <SectionHeader>これからの支払い</SectionHeader>
-    <Card sx={{ p: 3 }}>
-      <Typography variant="body2" color="text.secondary">次の引き落とし（支払済みを除く）</Typography>
-      {overview.nextDate === undefined ? <Typography sx={{ my: 1 }}>今後の引き落とし予定はありません</Typography> : <Box sx={{ my: 1 }}>
-        <Typography>{fullDate(overview.nextDate)}</Typography><Typography variant="h5">{yen(overview.next.total)}</Typography>
-        <Typography variant="caption">確定 {yen(overview.next.confirmed)} / 見込み {yen(overview.next.estimated)}（同日の合計）</Typography>
-      </Box>}
-      <Divider />
-      <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 2 }}><Total label="今日を含む7日間" value={overview.week} /><Total label="今日を含む30日間" value={overview.month} /></Stack>
+    <div className="payment-overview-heading"><SectionHeader>支払い</SectionHeader></div>
+    <Card className="payment-overview-summary">
+      {overview.nextDate === undefined ? (
+        <Typography variant="body2">今後の引き落とし予定はありません</Typography>
+      ) : (
+        <Box>
+          <Typography variant="body2" color="text.secondary">次の引き落とし ・ {fullDate(overview.nextDate)}</Typography>
+          <Typography variant="h5">{yen(overview.next.total)}</Typography>
+          <Typography variant="caption" color="text.secondary">確定 {yen(overview.next.confirmed)} ・ 見込み {yen(overview.next.estimated)}（同日の合計）</Typography>
+        </Box>
+      )}
+      <div className="payment-overview-totals">
+        <Total label="今日を含む7日間" value={overview.week} />
+        <Total label="今日を含む30日間" value={overview.month} />
+      </div>
     </Card>
-    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>支払済みは合計から除外。見込みは登録履歴からの計算で、実際の請求額・残高を保証しません。</Typography>
+    <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75, px: 0.5 }}>支払済みは集計対象外。見込みは登録履歴からの計算で、実際の請求額・残高とは異なる場合があります。</Typography>
+    {children}
     {overview.past.length > 0 && <IonAccordionGroup className="payment-accordion" style={{ marginTop: 16 }}><IonAccordion value="past"><IonItem slot="header" lines="none"><IonLabel className="payment-summary-label">過去の予定・支払確認待ち {overview.past.length}件</IonLabel></IonItem><div slot="content">
       <Notice tone="info">アプリで未確認の予定です。実際の未払い・延滞を示すものではありません。明細で確認して支払済みにできます。</Notice>
       {list([...overview.past].reverse().slice(0, pastLimit))}
       {overview.past.length > pastLimit && <Button variant="text" onClick={() => setPastLimit((value) => value + 12)}>過去の予定をさらに表示</Button>}
     </div></IonAccordion></IonAccordionGroup>}
-    <SectionHeader>今後の予定（支払済みを除く）</SectionHeader>
-    <Card>{overview.upcoming.length === 0 ? <Typography sx={{ p: 3 }}>カード利用を記録すると予定が表示されます。過去分・支払済みはカレンダーから確認できます。</Typography> : list(overview.upcoming.slice(0, limit))}</Card>
+    {overview.upcoming.length > 0 && <>
+      <SectionHeader>今後の予定</SectionHeader>
+      <Card>{list(overview.upcoming.slice(0, limit))}</Card>
+    </>}
     {overview.upcoming.length > limit && <Button variant="text" onClick={() => setLimit((value) => value + 12)}>さらに12件表示（残り{overview.upcoming.length - limit}件）</Button>}
   </>
 }

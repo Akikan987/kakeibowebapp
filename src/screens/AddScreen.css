@@ -7,7 +7,6 @@
   --entry-accent-text: var(--ion-color-primary-contrast);
   --entry-control: var(--kakeibo-surface);
   --entry-control-pressed: #dfe9f7;
-  --entry-discard-background: #dce4ef;
 }
 
 :root[data-theme="dark"] .entry-screen {
@@ -15,7 +14,6 @@
   --entry-accent-text: #0b172a;
   --entry-control: #1f2a3a;
   --entry-control-pressed: #34445e;
-  --entry-discard-background: #3d485b;
 }
 
 .entry-screen-body {
@@ -50,7 +48,7 @@
   min-height: 44px;
   background: transparent;
   font: inherit;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .entry-type button[aria-pressed="true"] {
@@ -176,8 +174,12 @@
 }
 
 .entry-keypad button:active,
-.entry-type button[aria-pressed="false"]:active {
+.entry-type button[aria-pressed="false"]:enabled:active {
   background: var(--entry-control-pressed);
+}
+
+.entry-type button[aria-pressed="true"]:enabled:active {
+  filter: brightness(0.9);
 }
 
 .entry-keypad button:focus-visible,
@@ -276,7 +278,7 @@
   min-height: 44px;
   margin: 0;
   font-size: 0.9375rem;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .entry-split-content {
@@ -320,10 +322,29 @@
   border-bottom: 0;
 }
 
-.entry-date-row input {
+.entry-date-layout {
+  display: flex;
   flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 8px;
+  min-width: 0;
+  padding-block: 3px;
+}
+
+.entry-date-layout .entry-input-label {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  margin: 0;
+}
+
+.entry-date-row input {
+  /* Reserve space for localized date and time segments and the picker icon. */
+  flex: 1 0 min(100%, 12em);
   min-width: 0;
   min-height: 44px;
+  padding-inline: 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -341,6 +362,7 @@
   min-height: 44px;
   margin: 0;
   font-size: 0.8125rem;
+  font-weight: 500;
   --padding-start: 6px;
   --padding-end: 6px;
 }
@@ -380,10 +402,28 @@
 }
 
 .entry-save-bar .entry-discard {
-  --background: var(--entry-discard-background);
+  font-weight: 600;
+  --background: var(--entry-control);
+  --background-activated: var(--entry-control-pressed);
+  --background-activated-opacity: 1;
   --color: var(--kakeibo-text);
 }
 
-.entry-save-bar ion-button::part(native) {
+.entry-save-bar ion-button::part(native),
+.entry-extra-actions ion-button::part(native) {
   white-space: normal;
+}
+
+.entry-screen ion-button::part(native) {
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .entry-screen ion-button {
+    --ripple-color: transparent;
+  }
+
+  .entry-screen ion-button::part(native) {
+    transition: none;
+  }
 }

@@ -12,8 +12,9 @@ import {
   Stack,
   Typography,
 } from '@mui/material'
+import { visuallyHidden } from '@mui/utils'
 import { CARD_PRESETS, findCardPresets, type CardPreset } from '../cardPresets'
-import { Button, Card, Divider, Field, LargeTitle, Modal, Screen, SectionHeader, fromLocalInput, toLocalInput, yen } from '../components/ui'
+import { Button, Card, Divider, Field, Modal, Screen, SectionHeader, fromLocalInput, toLocalInput, yen } from '../components/ui'
 import { NavigationRow, SectionPageHeader, useSectionNavigation } from '../components/SectionNavigation'
 import { DEFAULT_CASH_METHOD_ID, DEFAULT_OTHER_METHOD_ID } from '../db'
 import { cardWithdrawalsByDay } from '../payments'
@@ -95,8 +96,16 @@ export function PaymentsScreen({ onParentChange }: { onParentChange: (label: str
   return (
     <Screen>
       {section === 'overview' ? <>
-        <LargeTitle>決済</LargeTitle>
-        <PaymentOverview schedule={displayWithdrawals} initialLimit={3} onSelect={(row) => setDetailKey(withdrawalKey(row.methodId, row.withdrawalAtMillis))} />
+        <Typography component="h1" sx={visuallyHidden}>財布</Typography>
+        <PaymentOverview schedule={displayWithdrawals} initialLimit={3} onSelect={(row) => setDetailKey(withdrawalKey(row.methodId, row.withdrawalAtMillis))}>
+          <SectionHeader>管理</SectionHeader>
+          <Card>
+            <NavigationRow title="口座・財布" description="残高、引き落とし口座、振替" icon={<AccountBalanceWalletRoundedIcon />} badge={s.cashAccounts.length} onClick={() => navigateTo('accounts')} />
+            <NavigationRow title="カード・決済方法" description="カード、現金、プリペイドの登録" icon={<CreditCardRoundedIcon />} badge={s.paymentMethods.length} onClick={() => navigateTo('methods')} />
+            <NavigationRow title="引き落としカレンダー" description="月ごとの予定と日別の明細" icon={<CalendarMonthRoundedIcon />} onClick={() => navigateTo('calendar')} />
+            <NavigationRow title="チャージ履歴" icon={<HistoryRoundedIcon />} badge={s.prepaidCharges.length} onClick={() => navigateTo('charges')} />
+          </Card>
+        </PaymentOverview>
 
         {s.prepaidBalances.length > 0 && <>
           <SectionHeader>プリペイド残高</SectionHeader>
@@ -114,14 +123,8 @@ export function PaymentsScreen({ onParentChange }: { onParentChange: (label: str
             </Box>)}
           </Card>
         </>}
-        <Card sx={{ mt: 2 }}>
-          <NavigationRow title="引き落としカレンダー" description="月ごとの予定と日別の明細" icon={<CalendarMonthRoundedIcon />} onClick={() => navigateTo('calendar')} />
-          <NavigationRow title="カード・決済方法" description="カード、現金、プリペイドの登録" icon={<CreditCardRoundedIcon />} badge={s.paymentMethods.length} onClick={() => navigateTo('methods')} />
-          <NavigationRow title="口座・財布" description="残高、引き落とし口座、振替" icon={<AccountBalanceWalletRoundedIcon />} badge={s.cashAccounts.length} onClick={() => navigateTo('accounts')} />
-          <NavigationRow title="チャージ履歴" description="プリペイドへのチャージ記録" icon={<HistoryRoundedIcon />} badge={s.prepaidCharges.length} onClick={() => navigateTo('charges')} />
-        </Card>
       </> : <>
-        <SectionPageHeader title={{ calendar: '引き落としカレンダー', methods: 'カード・決済方法', accounts: '口座・財布', charges: 'チャージ履歴' }[section]} parentLabel="決済" onParentChange={onParentChange} />
+        <SectionPageHeader title={{ calendar: '引き落としカレンダー', methods: 'カード・決済方法', accounts: '口座・財布', charges: 'チャージ履歴' }[section]} parentLabel="財布" onParentChange={onParentChange} />
         {section === 'calendar' && <>
           <WithdrawalCalendar year={calendarMonth.year} month={calendarMonth.month} withdrawals={calendarWithdrawals} selectedDay={selectedCalendarDay} onSelectDay={setSelectedCalendarDay} onMoveMonth={moveCalendarMonth} />
           {selectedCalendarDay !== null && <Card sx={{ mt: 1.5 }}>
@@ -157,7 +160,7 @@ export function PaymentsScreen({ onParentChange }: { onParentChange: (label: str
           <HelpText>クレジットのカード名を入力すると、公式確認済みの候補から締め日・引き落とし日を補助入力できます。</HelpText>
         </>}
         {section === 'accounts' && <AccountsPanel />}
-        {section === 'charges' && (s.prepaidCharges.length === 0 ? <Card><EmptyText>チャージ履歴はありません。</EmptyText></Card> : <Card>{s.prepaidCharges.map((charge, index) => <Box key={charge.id}>
+        {section === 'charges' && (s.prepaidCharges.length === 0 ? <Typography variant="body2" color="text.secondary">チャージ履歴はありません。</Typography> : <Card>{s.prepaidCharges.map((charge, index) => <Box key={charge.id}>
           {index > 0 && <Divider />}
           <Stack direction="row" alignItems="center" spacing={1} sx={{ p: 2 }}>
             <Box sx={{ minWidth: 0, flex: 1 }}><Typography fontWeight={600}>{s.paymentMethodName(charge.prepaidMethodId)}</Typography><Typography fontWeight={600} color="success.main" sx={{ my: 0.5 }}>+{yen(charge.amountYen)}</Typography><Typography variant="caption" color="text.secondary">{fullDate(charge.chargedAtMillis)} ・ {charge.fundingMethodId ? s.paymentMethodName(charge.fundingMethodId) : '初期残高・残高調整'}{charge.note && ` ・ ${charge.note}`}</Typography></Box>
@@ -246,7 +249,6 @@ function StatementModal({ draft, withdrawal, canReset, onChange, onClose, onSave
   </Stack></Modal>
 }
 
-function EmptyText({ children }: { children: React.ReactNode }) { return <Typography variant="body2" color="text.secondary" sx={{ p: 3 }}>{children}</Typography> }
 function HelpText({ children }: { children: React.ReactNode }) { return <Typography variant="caption" color="text.secondary" sx={{ display: 'block', px: 0.5, py: 1 }}>{children}</Typography> }
 
 function DaySelect({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) {

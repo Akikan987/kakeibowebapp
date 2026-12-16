@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { IonApp, IonButton, IonButtons, IonHeader, IonIcon, IonLabel, IonSkeletonText, IonTabBar, IonTabButton, IonToast, IonToolbar } from '@ionic/react'
-import { add, arrowBack, calendarOutline, close, homeOutline, mailOutline, walletOutline, listOutline, peopleOutline, pieChartOutline, settingsOutline } from 'ionicons/icons'
+import { add, arrowBack, calendar, calendarOutline, close, home, homeOutline, mailOutline, wallet, walletOutline, list, listOutline, peopleOutline, pieChartOutline, settingsOutline } from 'ionicons/icons'
 import { Notice, Toast } from './components/ui'
 import { AuthScreen } from './screens/AuthScreen'
 import { SocialCallbackScreen } from './screens/SocialCallbackScreen'
@@ -37,13 +37,13 @@ const readLastTab = (): MainTab => {
 }
 
 const TABS = [
-  { key: 'home', label: '今日', icon: homeOutline },
-  { key: 'list', label: '履歴', icon: listOutline },
-  { key: 'schedule', label: '予定', icon: calendarOutline },
-  { key: 'payments', label: '財布', icon: walletOutline },
+  { key: 'home', label: '今日', icon: homeOutline, selectedIcon: home },
+  { key: 'list', label: '履歴', icon: listOutline, selectedIcon: list },
+  { key: 'schedule', label: '予定', icon: calendarOutline, selectedIcon: calendar },
+  { key: 'payments', label: '財布', icon: walletOutline, selectedIcon: wallet },
   { key: 'planning', label: '予算', icon: pieChartOutline },
   { key: 'split', label: '割り勘', icon: peopleOutline },
-] satisfies { key: MainTab; label: string; icon: string }[]
+] satisfies { key: MainTab; label: string; icon: string; selectedIcon?: string }[]
 const MOBILE_TABS = TABS.slice(0, 4)
 
 const tabLabel = (tab: MainTab) => TABS.find(({ key }) => key === tab)?.label
@@ -405,7 +405,7 @@ export default function App() {
   const Title = tab === 'add' ? 'h1' : 'span'
 
   return (
-    <IonApp className="kakeibo-app" data-theme={resolvedMode} data-screen={tab}>
+    <IonApp className="kakeibo-app" data-theme={resolvedMode} data-screen={tab} data-subpage={backParent ? '' : undefined}>
       {tab !== 'home' && <IonHeader className="kakeibo-header">
         <IonToolbar>
           <div className="kakeibo-toolbar">
@@ -524,14 +524,13 @@ export default function App() {
           </div>
           <div className="kakeibo-navigation-inner">
             <IonTabBar aria-label="画面を切り替える">
-              {MOBILE_TABS.map(({ key, label, icon }) => (
-                <IonTabButton key={key} tab={key}
-                  selected={tab === key || (key === 'home' && tab === 'planning') || (key === 'schedule' && tab === 'split')}
-                  onClick={() => setTab(key)}>
-                  <IonIcon icon={icon} aria-hidden="true" />
+              {MOBILE_TABS.map(({ key, label, icon, selectedIcon }) => {
+                const selected = tab === key || (key === 'home' && tab === 'planning') || (key === 'schedule' && tab === 'split')
+                return <IonTabButton key={key} tab={key} selected={selected} onClick={() => setTab(key)}>
+                  <IonIcon icon={selected ? selectedIcon ?? icon : icon} aria-hidden="true" />
                   <IonLabel>{label}</IonLabel>
                 </IonTabButton>
-              ))}
+              })}
             </IonTabBar>
             <button type="button" className="kakeibo-add" aria-label="収入・支出を追加"
               onClick={() => openEntry(activeMainTab ?? lastTab)}>

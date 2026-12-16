@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { IonAccordion, IonAccordionGroup, IonCheckbox, IonIcon, IonItem, IonLabel, IonList } from '@ionic/react'
 import { closeOutline, copyOutline, ellipsisVertical, filterOutline, returnUpBackOutline, searchOutline, trashOutline } from 'ionicons/icons'
 import { RefundHistory, RefundModal } from '../components/Refunds'
-import { CardContent, Stack, Typography } from '@mui/material'
+import { Stack, Typography } from '@mui/material'
+import { visuallyHidden } from '@mui/utils'
 import { LedgerIconButton } from '../components/LedgerControls'
 import { SelectField } from '../components/SelectField'
-import { Button, Card, Field, LargeTitle, Modal, MonthSwitcher, Screen, yen } from '../components/ui'
+import { Button, Field, Modal, MonthSwitcher, Screen, yen } from '../components/ui'
 import { useStore, type ExpenseDraft } from '../store'
 import { TYPE_EXPENSE, TYPE_INCOME, type Expense } from '../types'
 import { entryFromExpense } from '../entries/fromExpense'
@@ -61,6 +62,9 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
   const defaultPeriod = hasDateRange ? null : `${s.month.year}-${s.month.month}`
   const dayFormat = hasDateRange ? historyFullDate : historyDate
   const invalidDateRange = !!(filters.from && filters.to && filters.from > filters.to)
+  const startDate = filters.from && filterDate.format(new Date(`${filters.from}T00:00:00`))
+  const endDate = filters.to && filterDate.format(new Date(`${filters.to}T00:00:00`))
+  const selectedPeriod = startDate && endDate ? `${startDate} 〜 ${endDate}` : startDate ? `${startDate} 以降` : `${endDate} まで`
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE)
@@ -81,8 +85,20 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
 
   return (
     <Screen>
-      <LargeTitle>履歴</LargeTitle>
-      <MonthSwitcher year={s.month.year} month={s.month.month} onPrevious={s.prevMonth} onNext={s.nextMonth} sx={{ mb: 1.5 }} />
+      <Typography component="h1" sx={visuallyHidden}>履歴</Typography>
+      {hasDateRange ? (
+        <div className="history-period">
+          <div aria-live="polite">
+            <span className="history-period-label">表示期間</span>
+            <strong>{selectedPeriod}</strong>
+            {invalidDateRange && <span className="history-period-error">終了日は開始日以降にしてください</span>}
+          </div>
+          <Button variant="text" sx={{ width: 'auto' }} onClick={() => updateFilters({ from: '', to: '' })}>期間を解除</Button>
+        </div>
+      ) : (
+        <MonthSwitcher year={s.month.year} month={s.month.month} onPrevious={s.prevMonth} onNext={s.nextMonth}
+          sx={{ border: 0, '--background': 'transparent', my: 0.5 }} />
+      )}
       <section className="history-controls" aria-label="明細の検索と絞り込み">
         <form className="history-search" role="search" onSubmit={(event) => {
           event.preventDefault()
@@ -105,13 +121,6 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
             onClick={() => { updateFilters({ query: '' }); searchInput.current?.focus() }}
           />}
         </form>
-        {hasDateRange && !invalidDateRange && (
-          <p className="history-period">
-            明細の表示期間 {filters.from && filterDate.format(new Date(`${filters.from}T00:00:00`))}
-            {' 〜 '}
-            {filters.to && filterDate.format(new Date(`${filters.to}T00:00:00`))}
-          </p>
-        )}
         <IonAccordionGroup className="history-filters">
           <IonAccordion value="filters">
             <IonItem slot="header" lines="none" className="history-filter-header">
@@ -166,31 +175,23 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
       </section>
 
       {filteredExpenses.length === 0 && activeFilterCount === 0 ? (
-        <Card sx={{ mt: 2 }}>
-          <CardContent>
-            <Stack spacing={1.5} alignItems="flex-start">
-              <Typography component="h2" variant="subtitle1" fontWeight={700}>
-                {s.expenses.length > 0 ? 'この月はまだ明細がありません' : 'まだ明細がありません'}
-              </Typography>
-              <Button onClick={onAddExpense} sx={{ width: 'auto', minHeight: 44 }}>支出を記録</Button>
-            </Stack>
-          </CardContent>
-        </Card>
+        <Stack spacing={1} alignItems="flex-start" className="history-empty">
+          <Typography component="h2" variant="subtitle1" fontWeight={700}>
+            {s.expenses.length > 0 ? 'この月はまだ明細がありません' : 'まだ明細がありません'}
+          </Typography>
+          <Button onClick={onAddExpense} sx={{ width: 'auto' }}>支出を記録</Button>
+        </Stack>
       ) : (
         <>
           {filteredExpenses.length === 0 ? (
-            <Card sx={{ mt: 1 }}>
-              <CardContent>
-                <Stack spacing={1.5} alignItems="flex-start">
-                  <Typography color="text.secondary">条件に一致する明細はありません</Typography>
-                  <Button variant="outline" onClick={() => updateFilters(initialFilters)} sx={{ width: 'auto', minHeight: 44 }}>条件をクリア</Button>
-                </Stack>
-              </CardContent>
-            </Card>
+            !invalidDateRange && <Stack spacing={1} alignItems="flex-start" className="history-empty">
+              <Typography color="text.secondary">条件に一致する明細はありません</Typography>
+              <Button variant="text" onClick={() => updateFilters(initialFilters)} sx={{ width: 'auto' }}>条件をクリア</Button>
+            </Stack>
           ) : (
             <Stack spacing={0.75} sx={{ mt: 1 }}>
               {historyDays.map((day) => (
-                <Card key={day.dateMillis}>
+                <section key={day.dateMillis} className="history-day">
                   <div className="history-day-heading">
                     <h2>{dayFormat.format(day.dateMillis)}</h2>
                     {day.expenses.length > 1 && <span>
@@ -231,7 +232,7 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
                       )
                     })}
                   </IonList>
-                </Card>
+                </section>
               ))}
             </Stack>
           )}
@@ -247,7 +248,7 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
         </>
       )}
 
-      {menuExpense && <Modal title={`${menuExpense.title}の操作`} onClose={() => setEntryMenuId(null)}>
+      {menuExpense && <Modal presentation="sheet" title={`${menuExpense.title}の操作`} onClose={() => setEntryMenuId(null)}>
         <IonList className="history-list">
           {menuExpense.type !== TYPE_INCOME && (
             <IonItem button type="button" lines="full" onClick={() => { setEntryMenuId(null); setRefundTarget(menuExpense) }}>

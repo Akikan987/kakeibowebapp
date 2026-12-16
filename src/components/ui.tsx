@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react'
 import { IonButton, IonCard, IonIcon, IonItem, IonModal, IonToast } from '@ionic/react'
-import { calculatorOutline, chevronBack, chevronForward, closeOutline } from 'ionicons/icons'
+import { calculatorOutline, checkmarkCircleOutline, chevronBack, chevronForward, closeOutline } from 'ionicons/icons'
 import { styled, type SxProps, type Theme } from '@mui/material/styles'
 import { registerModalBackHandler } from '../sectionNavigation'
 import { AmountCalculator } from './AmountCalculator'
@@ -159,11 +159,13 @@ export function Modal({
   children,
   onClose,
   dismissible = true,
+  presentation = 'dialog',
 }: {
   title: string
   children: ReactNode
   onClose: () => void
   dismissible?: boolean
+  presentation?: 'dialog' | 'sheet'
 }) {
   const modal = useRef<HTMLIonModalElement>(null)
   const requestClose = () => { if (dismissible) void modal.current?.dismiss() }
@@ -171,7 +173,8 @@ export function Modal({
   close.current = requestClose
   useLayoutEffect(() => registerModalBackHandler(() => close.current()), [])
   return (
-    <IonModal key={title} ref={modal} isOpen className="ledger-modal" animated={!window.matchMedia('(prefers-reduced-motion: reduce)').matches}
+    <IonModal key={title} ref={modal} isOpen className={presentation === 'sheet' ? 'ledger-modal ledger-modal--sheet' : 'ledger-modal'}
+      animated={!window.matchMedia('(prefers-reduced-motion: reduce)').matches}
       canDismiss={dismissible} backdropDismiss={dismissible} htmlAttributes={{ 'aria-label': title }} onDidDismiss={onClose}>
       <div className="ledger-dialog">
         <div className="ledger-dialog-heading">
@@ -196,7 +199,9 @@ export function Toast({
   action?: { label: string; onClick: () => void }
 }) {
   return (
-    <IonToast isOpen className="ledger-toast" positionAnchor="kakeibo-toast-anchor" message={text} color={kind === 'error' ? 'danger' : undefined} onDidDismiss={onDone}
+    <IonToast isOpen className="ledger-toast" positionAnchor="kakeibo-toast-anchor" message={text}
+      icon={kind === 'ok' ? checkmarkCircleOutline : undefined} color={kind === 'error' ? 'danger' : undefined}
+      animated={!window.matchMedia('(prefers-reduced-motion: reduce)').matches} onDidDismiss={onDone}
       buttons={[
         ...(action ? [{ text: action.label, handler: action.onClick }] : []),
         { icon: closeOutline, role: 'cancel', htmlAttributes: { 'aria-label': '閉じる' } },

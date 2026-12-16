@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { IonAvatar, IonButton, IonChip, IonIcon, IonItem, IonLabel, IonList, IonReorder, IonReorderGroup, IonSegment, IonSegmentButton } from '@ionic/react'
-import { arrowDown, arrowUp, desktopOutline, moonOutline, pencilOutline, personOutline, sunnyOutline, trashOutline } from 'ionicons/icons'
+import { arrowDown, arrowUp, desktopOutline, moonOutline, personOutline, sunnyOutline } from 'ionicons/icons'
 import EditRoundedIcon from '@mui/icons-material/EditRounded'
 import EmailRoundedIcon from '@mui/icons-material/EmailRounded'
 import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded'
@@ -50,8 +50,11 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
   const appTheme = useAppTheme()
   const { section, parentSection, openSection } = useSectionNavigation<SettingsSection>('index')
   const [newCategory, setNewCategory] = useState('')
+  const [reorderingCategories, setReorderingCategories] = useState(false)
+  const [categoryOrderMessage, setCategoryOrderMessage] = useState('')
   const [renameTarget, setRenameTarget] = useState<Category | null>(null)
   const [renameText, setRenameText] = useState('')
+  const [confirmCategoryDeletion, setConfirmCategoryDeletion] = useState(false)
   const avatarRef = useRef<HTMLInputElement>(null)
   const [avatarBusy, setAvatarBusy] = useState(false)
   const [nameDialogOpen, setNameDialogOpen] = useState(false)
@@ -83,6 +86,9 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
     setRenameTarget(null)
     setRenameText('')
     setNewCategory('')
+    setReorderingCategories(false)
+    setCategoryOrderMessage('')
+    setConfirmCategoryDeletion(false)
     setNameDialogOpen(false)
     setNicknameDraft('')
     setEmailDialogOpen(false)
@@ -96,12 +102,14 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
     setAppUpdateError('')
   }, [section])
 
-  const move = (from: number, to: number) => {
-    if (from === to || to < 0 || to >= s.categories.length) return
+  const move = (from: number, to: number, focusedButton?: HTMLButtonElement) => {
+    if (from === to || from < 0 || from >= s.categories.length || to < 0 || to >= s.categories.length) return
     const next = [...s.categories]
     const [item] = next.splice(from, 1)
     next.splice(to, 0, item)
+    setCategoryOrderMessage(`「${item.name}」を${to + 1}番目に移動しました`)
     void s.reorderCategories(next)
+    if (focusedButton) requestAnimationFrame(() => focusedButton.focus({ preventScroll: true }))
   }
 
   return (
@@ -194,24 +202,45 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
         </>}
 
         {section === 'categories' && <>
-          <SectionHeader>品目（ドラッグで並び替え）</SectionHeader>
-          <Card><IonList className="settings-list"><IonReorderGroup disabled={s.categories.length < 2} onIonReorderEnd={(event) => {
-            const { from, to, complete } = event.detail
-            void complete(false)
-            move(from, to)
-          }}>{s.categories.map((category, index) => <IonItem key={category.id}>
-            <IonReorder slot="start" aria-hidden="true" />
-            <Stack spacing={0.5} sx={{ width: '100%', minWidth: 0, py: 1.25 }}>
-              <Typography fontWeight={600} sx={{ overflowWrap: 'anywhere' }}>{category.name}</Typography>
-              <Stack direction="row" justifyContent="flex-end" flexWrap="wrap">
-                <IonButton className="settings-icon-button" fill="clear" disabled={index === 0} onClick={() => move(index, index - 1)} aria-label="上へ"><IonIcon slot="icon-only" icon={arrowUp} aria-hidden="true" /></IonButton>
-                <IonButton className="settings-icon-button" fill="clear" disabled={index === s.categories.length - 1} onClick={() => move(index, index + 1)} aria-label="下へ"><IonIcon slot="icon-only" icon={arrowDown} aria-hidden="true" /></IonButton>
-                <IonButton className="settings-icon-button" fill="clear" onClick={() => { setRenameTarget(category); setRenameText(category.name) }} aria-label="編集"><IonIcon slot="icon-only" icon={pencilOutline} aria-hidden="true" /></IonButton>
-                <IonButton className="settings-icon-button" fill="clear" color="danger" onClick={() => s.deleteCategory(category)} aria-label="削除"><IonIcon slot="icon-only" icon={trashOutline} aria-hidden="true" /></IonButton>
-              </Stack>
-            </Stack>
-          </IonItem>)}</IonReorderGroup></IonList></Card>
-          <Card sx={{ mt: 1.5 }}><CardContent><Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} alignItems={{ sm: 'center' }}><Field label="品目を追加" value={newCategory} onChange={(event) => setNewCategory(event.target.value)} /><Button onClick={async () => { await s.addCategory(newCategory); setNewCategory('') }} sx={{ width: { sm: 'auto' }, flexShrink: 0 }}>追加</Button></Stack></CardContent></Card>
+          <Card><CardContent><Box component="form" className="settings-category-add" onSubmit={async (event) => {
+            event.preventDefault()
+            if (reorderingCategories || !newCategory.trim()) return
+            await s.addCategory(newCategory)
+            setNewCategory('')
+          }}>
+            <Field label="新しい品目" value={newCategory} disabled={reorderingCategories} onChange={(event) => setNewCategory(event.target.value)} />
+            <Button type="submit" disabled={reorderingCategories || !newCategory.trim()}>追加</Button>
+          </Box></CardContent></Card>
+          <Stack direction="row" alignItems="baseline" justifyContent="space-between">
+            <SectionHeader>{s.categories.length}件の品目</SectionHeader>
+            {(reorderingCategories || s.categories.length > 1) && <Button variant="text" onClick={() => {
+              setReorderingCategories(!reorderingCategories)
+              setCategoryOrderMessage('')
+            }}>{reorderingCategories ? '完了' : '並び替え'}</Button>}
+          </Stack>
+          {reorderingCategories && <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>ドラッグまたは上下のボタンで順番を変更できます。</Typography>}
+          <Card sx={{ overflow: 'hidden' }}>
+            {s.categories.length === 0 ? <CardContent><Typography color="text.secondary">品目がありません</Typography></CardContent> : reorderingCategories ? <IonList className="settings-list"><IonReorderGroup disabled={s.categories.length < 2} onIonReorderEnd={(event) => {
+              const { from, to, complete } = event.detail
+              void complete(false)
+              move(from, to)
+            }}>{s.categories.map((category, index) => <IonItem key={category.id}>
+              <IonLabel>{category.name}</IonLabel>
+              <div className="settings-category-move" slot="end">
+                <button type="button" aria-disabled={index === 0} onClick={(event) => move(index, index - 1, event.currentTarget)} aria-label={`${category.name}を上へ`}><IonIcon icon={arrowUp} aria-hidden="true" /></button>
+                <button type="button" aria-disabled={index === s.categories.length - 1} onClick={(event) => move(index, index + 1, event.currentTarget)} aria-label={`${category.name}を下へ`}><IonIcon icon={arrowDown} aria-hidden="true" /></button>
+              </div>
+              <IonReorder slot="end" aria-hidden="true" />
+            </IonItem>)}</IonReorderGroup></IonList> : s.categories.map((category, index) => <div key={category.id}>
+              {index > 0 && <Divider />}
+              <NavigationRow title={category.name} onClick={() => {
+                setRenameTarget(category)
+                setRenameText(category.name)
+                setConfirmCategoryDeletion(false)
+              }} />
+            </div>)}
+          </Card>
+          <Typography className="settings-category-announcement" role="status">{categoryOrderMessage}</Typography>
         </>}
 
         {section === 'integrations' && <>
@@ -252,7 +281,19 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
         </>}
       </>}
 
-      {section === 'categories' && renameTarget && <Modal title="品目の名前を変更" onClose={() => setRenameTarget(null)}><Field label="名前" autoFocus value={renameText} onChange={(event) => setRenameText(event.target.value)} /><Stack direction="row" spacing={1.5} sx={{ mt: 3 }}><Button variant="outline" onClick={() => setRenameTarget(null)}>キャンセル</Button><Button onClick={async () => { await s.renameCategory(renameTarget, renameText); setRenameTarget(null) }}>保存</Button></Stack></Modal>}
+      {section === 'categories' && renameTarget && <Modal title="品目を編集" onClose={() => setRenameTarget(null)}>
+        {confirmCategoryDeletion ? <Stack spacing={2}>
+          <Typography tabIndex={-1} ref={(element) => { element?.focus() }} sx={{ overflowWrap: 'anywhere' }}>「{renameTarget.name}」を削除しますか？</Typography>
+          <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
+            <Button variant="outline" onClick={() => setConfirmCategoryDeletion(false)}>キャンセル</Button>
+            <Button color="#D32F2F" onClick={async () => { await s.deleteCategory(renameTarget); setRenameTarget(null) }}>削除</Button>
+          </Stack>
+        </Stack> : <Stack spacing={2}>
+          <Field label="名前" autoFocus value={renameText} onChange={(event) => setRenameText(event.target.value)} />
+          <Button disabled={!renameText.trim() || renameTarget.name === renameText.trim()} onClick={async () => { await s.renameCategory(renameTarget, renameText); setRenameTarget(null) }}>保存</Button>
+          <IonButton fill="clear" color="danger" onClick={() => setConfirmCategoryDeletion(true)}>品目を削除</IonButton>
+        </Stack>}
+      </Modal>}
       {section === 'account' && nameDialogOpen && <Modal title="プロフィール名を変更" onClose={() => setNameDialogOpen(false)}>
         <Stack spacing={2}>
           <Field label="ニックネーム" autoFocus value={nicknameDraft} onChange={(event) => setNicknameDraft(event.target.value)} />

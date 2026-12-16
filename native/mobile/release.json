@@ -1,7 +1,7 @@
 {
   "applicationId": "com.kakeibodata.kakeibo.nativeapp",
-  "versionCode": 14,
-  "versionName": "0.2.3",
+  "versionCode": 15,
+  "versionName": "0.2.4",
   "minSdk": 26,
   "targetSdk": 36
 }

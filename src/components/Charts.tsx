@@ -5,6 +5,7 @@ import { chevronBack, chevronForward } from 'ionicons/icons'
 import { yen } from './ui'
 
 const COLORS = ['#3B82D0', '#65A57A', '#DDA052', '#D76D72', '#9A82BD', '#55A5AD']
+const percent = new Intl.NumberFormat('ja-JP', { style: 'percent', maximumFractionDigits: 1 })
 
 export function CategoryChart({
   data: rawData,
@@ -40,6 +41,9 @@ export function CategoryChart({
 
   return (
     <Box>
+      <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: 'anywhere' }}>
+        最も支出が多い品目は「{data[0].name}」で、正の支出の{percent.format(data[0].total / total)}です。
+      </Typography>
       {credits.length > 0 && <Typography variant="caption" color="text.secondary">円グラフは正の支出のみ。返金超過：{credits.map((row) => `${row.name} ${yen(-row.total)}`).join('、')}</Typography>}
       <Box sx={{ position: 'relative', width: '100%', maxWidth: 220, aspectRatio: '1 / 1', mx: 'auto' }}>
         <svg viewBox="0 0 200 200" width="100%" height="100%" style={{ display: 'block' }} aria-label="品目別支出の円グラフ">
@@ -55,6 +59,7 @@ export function CategoryChart({
               role="button"
               tabIndex={0}
               aria-label={`${item.name} ${yen(item.total)}`}
+              aria-pressed={selectedName === item.name}
               onClick={() => select(item.name)}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(item.name) } }}
               onFocus={() => setFocusedName(item.name)}
@@ -71,6 +76,7 @@ export function CategoryChart({
               role="button"
               tabIndex={0}
               aria-label={`${item.name} ${yen(item.total)}`}
+              aria-pressed={selectedName === item.name}
               onClick={() => select(item.name)}
               onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(item.name) } }}
               onFocus={() => setFocusedName(item.name)}
@@ -83,6 +89,7 @@ export function CategoryChart({
         <Stack
           alignItems="center"
           justifyContent="center"
+          aria-live="polite"
           sx={{ position: 'absolute', inset: '28% 16%', textAlign: 'center', pointerEvents: 'none' }}
         >
           <Typography variant="caption" color="text.secondary" noWrap sx={{ maxWidth: 110 }}>
@@ -107,7 +114,7 @@ export function CategoryChart({
             <Typography variant="body2" fontWeight={selectedName === item.name ? 800 : 400} sx={{ flex: 1, minWidth: 0, textAlign: 'left', overflowWrap: 'anywhere' }}>{item.name}</Typography>
             <Typography variant="body2" fontWeight={700} sx={{ fontVariantNumeric: 'tabular-nums' }}>{yen(item.total)}</Typography>
             <Typography variant="caption" color="text.secondary" sx={{ minWidth: 42, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
-              {new Intl.NumberFormat('ja-JP', { style: 'percent', maximumFractionDigits: 1 }).format(item.total / total)}
+              {percent.format(item.total / total)}
             </Typography>
           </Stack></Box>
         ))}
@@ -137,6 +144,7 @@ export function DailyChart({
 
   const max = Math.max(1, ...[...data.values()].map(Math.abs))
   const top = [...data.entries()].sort((a, b) => b[1] - a[1])[0]
+  const refundDays = [...data.values()].filter((value) => value < 0).length
   const days = Array.from({ length: daysInMonth }, (_, index) => index + 1)
 
   return (
@@ -159,7 +167,7 @@ export function DailyChart({
               key={day}
               type="button"
               onClick={() => setSelected(isSelected ? null : day)}
-              aria-label={`${day}日 ${yen(value)}`}
+              aria-label={`${day}日 ${value < 0 ? `返金超過 ${yen(-value)}` : yen(value)}`}
               aria-current={day === today ? 'date' : undefined}
               aria-pressed={isSelected}
               sx={{
@@ -205,12 +213,10 @@ export function DailyChart({
           }}>{day === 1 || day === daysInMonth ? `${day}日` : day}</Typography>
         ))}
       </Box>
-      {[...data.values()].some((value) => value < 0) && <Typography variant="caption">緑の棒は返金が支出を上回った日です（高さは絶対額）。</Typography>}
-      {top && top[1] > 0 && (
-        <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
-          最も使った日: {top[0]}日（{yen(top[1])}）
-        </Typography>
-      )}
+      <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+        {top && top[1] > 0 ? `支出が最も多かったのは${top[0]}日（${yen(top[1])}）です。` : '支出が返金を上回った日はありません。'}
+        {refundDays > 0 && `返金が支出を上回った日は${refundDays}日あります（緑の棒）。`}
+      </Typography>
       {selected !== null ? (
         <Stack direction="row" justifyContent="space-between" alignItems="center">
           <IonButton className="ledger-chart-arrow" fill="clear" aria-label="前の日" disabled={selected === 1} onClick={() => setSelected(selected - 1)}><IonIcon slot="icon-only" icon={chevronBack} aria-hidden="true" /></IonButton>

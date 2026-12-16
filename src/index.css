@@ -265,6 +265,16 @@ html[data-theme] body {
   font-weight: 700;
 }
 
+.kakeibo-navigation ion-tab-button ion-icon {
+  box-sizing: content-box;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+.kakeibo-navigation ion-tab-button.tab-selected ion-icon {
+  background: color-mix(in srgb, var(--ion-color-primary) 15%, transparent);
+}
+
 .kakeibo-navigation ion-tab-button:nth-child(2) { margin-inline-end: 20%; }
 
 .kakeibo-add {
@@ -290,6 +300,10 @@ html[data-theme] body {
 }
 .kakeibo-header::after { display: none; }
 .kakeibo-toolbar ion-button { --color: var(--kakeibo-text); }
+.kakeibo-app:is([data-screen="list"], [data-screen="payments"]):not([data-subpage]) .kakeibo-toolbar-title {
+  font-size: 1.5rem;
+  letter-spacing: -.025em;
+}
 .kakeibo-app[data-screen="add"] .kakeibo-toolbar {
   display: grid;
   grid-template-columns: minmax(44px, 1fr) auto minmax(44px, 1fr);

@@ -1,11 +1,11 @@
 {
-  "file": "kakeibo-native-0.2.3.apk",
+  "file": "kakeibo-native-0.2.4.apk",
   "mode": "capacitor",
   "packageName": "com.kakeibodata.kakeibo.nativeapp",
-  "versionCode": 14,
-  "versionName": "0.2.3",
+  "versionCode": 15,
+  "versionName": "0.2.4",
   "minAndroid": "8.0",
-  "bytes": 5672741,
-  "sha256": "1c6d84825980efd1da14812db2fcf324af5692a4db723dc6d7886c90ad9d5e2b",
+  "bytes": 5674997,
+  "sha256": "3bfa0ff68a66389fa908bd892b5b1cf2e41f3a8b9ebc327bd9c3feb36861829a",
   "certificateSha256": "3D:7D:5A:5C:4B:E0:0B:BD:43:2F:24:D3:E6:0D:AB:C9:2E:4A:61:31:32:B8:91:D9:50:3A:16:38:8F:54:1A:6D"
 }

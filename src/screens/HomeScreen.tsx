@@ -16,6 +16,7 @@ import './HomeScreen.css'
 
 const recentDate = new Intl.DateTimeFormat('ja-JP', { month: 'numeric', day: 'numeric' })
 const fullDate = new Intl.DateTimeFormat('ja-JP', { month: 'long', day: 'numeric', weekday: 'short' })
+const budgetPercent = new Intl.NumberFormat('ja-JP', { style: 'percent', maximumFractionDigits: 1 })
 const signedYen = (value: number) => (value < 0 ? '−' : '') + yen(Math.abs(value))
 function expenseIcon(text: string) {
   if (/電車|鉄道|交通|バス/.test(text)) return trainOutline
@@ -128,6 +129,9 @@ function HomeForOwner({ layoutKey, onAddExpense, onSettings, onCandidates, onEdi
   const money = (amount: number) => hidden ? '••••' : signedYen(amount)
   const period = current ? '今月' : `${month.year}年${month.month}月`
   const showCharts = !hidden && (recent.length > 0 || summary.dailyTotals.size > 0)
+  const budgetUsed = !hidden && budget !== undefined && budget > 0
+    ? Math.max(0, summary.expenseTotal) / budget
+    : undefined
   const panels: Record<HomeSection, ReactNode> = {
     recent: <section className="today-panel" aria-labelledby="home-recent-entries">
       <div className="today-panel__head">
@@ -142,15 +146,16 @@ function HomeForOwner({ layoutKey, onAddExpense, onSettings, onCandidates, onEdi
         const name = expense.title || expense.category || DEFAULT_TITLE
         const amount = income ? expense.amountYen : -s.netAmount(expense)
         return <button type="button" className="today-row" key={expense.id} onClick={() => onEdit(entryFromExpense(expense, s.splitsOfExpense(expense.id)))}>
-          <time>{recentDate.format(expense.purchasedAtMillis)}</time>
-          <IonIcon icon={income ? walletOutline : expenseIcon(name + expense.category)} />
-          <span>{name}</span>
-          <small>{income ? '収入' : s.paymentMethodName(expense.paymentMethodId)}</small>
+          <IonIcon icon={income ? walletOutline : expenseIcon(name + expense.category)} aria-hidden="true" />
+          <span className="today-row__details">
+            <span className="today-row__name">{name}</span>
+            <small><time>{recentDate.format(expense.purchasedAtMillis)}</time> ・ {income ? '収入' : s.paymentMethodName(expense.paymentMethodId)}</small>
+          </span>
           <strong data-positive={amount > 0}>{!hidden && amount > 0 && '+'}{money(amount)}</strong>
         </button>
       }) : <div className="ledger-home__empty">
         <p>{summary.dailyTotals.size ? '今日までの明細はありません' : 'この月はまだ記録がありません'}</p>
-        <IonButton type="button" onClick={onAddExpense}>最初の支出を記録する</IonButton>
+        <IonButton fill="outline" type="button" onClick={onAddExpense}>支出を記録する</IonButton>
       </div>}
     </section>,
     schedule: desktop && !hidden
@@ -217,7 +222,10 @@ function HomeForOwner({ layoutKey, onAddExpense, onSettings, onCandidates, onEdi
         <button type="button" className="today-hero__budget" onClick={() => actions.onPlanning(month.year, month.month)}>
           <span>{period}の{remaining !== undefined && remaining < 0 ? '予算超過' : '残り予算'}</span>
           <strong>{remaining === undefined ? '予算を設定' : money(Math.abs(remaining))}<IonIcon icon={chevronForward} /></strong>
-          {budget !== undefined && budget > 0 && !hidden && <progress max={budget} value={Math.max(0, Math.min(summary.expenseTotal, budget))} aria-label="月の予算使用額" />}
+          {budgetUsed !== undefined && <>
+            <progress max={1} value={Math.min(budgetUsed, 1)} aria-hidden="true" />
+            <small className="today-hero__usage">予算の{budgetPercent.format(budgetUsed)}を使用</small>
+          </>}
         </button>
       </section>
 

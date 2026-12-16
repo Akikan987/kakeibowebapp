@@ -397,9 +397,13 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
             onSelect={() => focusAfterSelection(dateRef)}
           /></div>}
           <IonItem className="entry-input-row entry-date-row">
-            <IonIcon icon={calendarOutline} className="entry-row-icon" aria-hidden="true" />
-            <label className="entry-input-label" htmlFor="entry-date">記録日時</label>
-            <input id="entry-date" type="datetime-local" ref={dateRef} value={toLocalInput(draft.purchasedAtMillis)} onChange={(event) => patch({ purchasedAtMillis: fromLocalInput(event.target.value) })} />
+            <div className="entry-date-layout">
+              <label className="entry-input-label" htmlFor="entry-date">
+                <IonIcon icon={calendarOutline} className="entry-row-icon" aria-hidden="true" />
+                記録日時
+              </label>
+              <input id="entry-date" type="datetime-local" ref={dateRef} value={toLocalInput(draft.purchasedAtMillis)} onChange={(event) => patch({ purchasedAtMillis: fromLocalInput(event.target.value) })} />
+            </div>
           </IonItem>
         </IonList>
 
