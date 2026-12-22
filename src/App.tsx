@@ -10,6 +10,7 @@ import { TYPE_EXPENSE, TYPE_INCOME, now } from './types'
 import { useAppTheme } from './theme'
 import { BACK_EXIT_WINDOW_MS, createBackNavigation } from './backNavigation'
 import { requestSectionBack } from './sectionNavigation'
+import { socialOutcome } from './socialCallback'
 import { isAndroidNative, nativeNotificationCommand } from './native/notifications'
 import { createGmailCompletion, GMAIL_COMPLETION_KEY, gmailCandidateAction, gmailCompletionPending, gmailOpenReason, type GmailOpenReason } from './imports/gmail'
 import { prefetchScreenAssets } from './screenPrefetch'
@@ -51,7 +52,7 @@ const tabLabel = (tab: MainTab) => TABS.find(({ key }) => key === tab)?.label
 export default function App() {
   const s = useStore()
   const { resolvedMode } = useAppTheme()
-  const [socialCallback, setSocialCallback] = useState(() => new URLSearchParams(window.location.search).get('social'))
+  const [socialCallback, setSocialCallback] = useState(() => socialOutcome(window.location.search))
   const lastTab = readLastTab()
   const shortcut = parseAppShortcut(window.location.search)
   const shortcutDraft = shortcut === 'add-expense' || shortcut === 'add-income'
@@ -340,8 +341,8 @@ export default function App() {
     return () => window.removeEventListener('kakeibo:native-shortcut', open)
   }, [openGmailCandidates, s.account?.uid])
 
-  if (socialCallback === 'complete' || socialCallback === 'error') {
-    return <><SocialCallbackScreen failed={socialCallback === 'error'} onDone={(linked) => {
+  if (socialCallback) {
+    return <><SocialCallbackScreen outcome={socialCallback} onDone={(linked) => {
       const url = new URL(window.location.href)
       url.searchParams.delete('social')
       window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`)

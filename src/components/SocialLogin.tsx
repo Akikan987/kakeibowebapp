@@ -8,7 +8,7 @@ import { isAndroidNative } from '../native/notifications'
 import { isHybridNative } from '../native/runtime'
 import { beginNativeLogin, openAccountInBrowser } from '../native/auth'
 
-const labels: Record<SocialProviderId, string> = { google: 'Google', line: 'LINE', kakao: 'KakaoTalk', x: 'X' }
+const labels: Record<SocialProviderId, string> = { google: 'Google', line: 'LINE', kakao: 'KakaoTalk', x: 'X', tomokabu: 'トモカブ' }
 export const socialError = (error: unknown) => {
   if (error instanceof ApiError) {
     if (error.status === 404) return '外部ログインは準備中です。通常のログインをご利用ください。'
@@ -67,7 +67,7 @@ export function SocialLogin({ token, disabled = false, onBusyChange }: { token?:
     } catch (err) { setError(socialError(err)) } finally { setBusy(false) }
   }
   if (isHybridNative()) return <Stack spacing={1.5}>
-    <Typography variant="subtitle2">{token ? 'アカウントの外部連携' : 'Google・LINEでログイン'}</Typography>
+    <Typography variant="subtitle2">{token ? 'アカウントの外部連携' : '外部サービスでログイン'}</Typography>
     <IonButton className="auth-button" expand="block" disabled={disabled || busy} fill="outline" onClick={() => {
       setBusy(true); setError('')
       void (token ? openAccountInBrowser() : beginNativeLogin()).catch((err) => setError(err instanceof Error ? err.message : '認証を開始できませんでした')).finally(() => setBusy(false))
@@ -81,9 +81,10 @@ export function SocialLogin({ token, disabled = false, onBusyChange }: { token?:
     <Typography variant="subtitle2">{token ? '外部サービスとの連携' : '外部サービスで続ける'}</Typography>
     {loading ? <Box role="status" aria-label="ログイン方法を読み込み中" sx={{ textAlign: 'center', p: 2 }}><IonSpinner aria-hidden="true" /></Box> : visibleProviders.length > 0 &&
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1 }}>
-        {visibleProviders.map((provider) => <IonButton key={provider.id} className="auth-button auth-provider-button" fill="outline" disabled={busy || disabled || (native && !linked.includes(provider.id))}
+        {visibleProviders.map((provider) => <IonButton key={provider.id} className="auth-button auth-provider-button" fill="outline" style={provider.id === 'tomokabu' && !token ? { gridColumn: '1 / -1' } : undefined}
+          disabled={busy || disabled || (native && !linked.includes(provider.id))}
           onClick={() => { if (token) { setSelection(provider.id); setPassword(''); setError('') } else void start(provider.id) }}>
-          <Stack spacing={0.25}><span>{provider.name}</span><Typography variant="caption" color="text.secondary">
+          <Stack spacing={0.25}><span>{provider.id === 'tomokabu' && !token ? 'トモカブでログイン' : provider.name}</span><Typography variant="caption" color="text.secondary">
             {linked.includes(provider.id) ? '連携済み・解除' : token ? '連携する' : 'ログイン / 登録'}
           </Typography></Stack>
         </IonButton>)}

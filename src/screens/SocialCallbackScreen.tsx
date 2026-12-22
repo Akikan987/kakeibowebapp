@@ -5,17 +5,18 @@ import { apiSocialCancel, apiSocialComplete, type MfaChallenge } from '../api'
 import { AuthNotice } from '../components/AuthUi'
 import { MfaChallengeForm } from '../components/MfaChallengeForm'
 import { socialError } from '../components/SocialLogin'
+import { socialFailureMessage, type SocialOutcome } from '../socialCallback'
 import { useStore } from '../store'
 import { AuthScreen } from './AuthScreen'
 
-export function SocialCallbackScreen({ failed, onDone }: { failed: boolean; onDone: (linked?: boolean) => void }) {
+export function SocialCallbackScreen({ outcome, onDone }: { outcome: SocialOutcome; onDone: (linked?: boolean) => void }) {
   const s = useStore()
   const started = useRef(false)
   const [signup, setSignup] = useState(false)
   const [mfa, setMfa] = useState<MfaChallenge | null>(null)
-  const [error, setError] = useState(failed ? '認証が中断されたか、期限が切れました。同じブラウザで、もう一度お試しください。' : '')
+  const [error, setError] = useState(socialFailureMessage(outcome))
   useEffect(() => {
-    if (started.current || failed) return
+    if (started.current || outcome !== 'complete') return
     started.current = true // StrictMode must not exchange a one-use flow twice.
     void apiSocialComplete(s.account?.token, true).then(async (response) => {
       if (response.status === 'signup') { setSignup(true); return }
@@ -24,7 +25,7 @@ export function SocialCallbackScreen({ failed, onDone }: { failed: boolean; onDo
       else s.notify('外部サービスと連携しました')
       onDone(response.status === 'linked')
     }).catch((err: unknown) => setError(socialError(err)))
-  }, [failed, onDone, s])
+  }, [outcome, onDone, s])
   const cancel = () => { void apiSocialCancel().catch(() => undefined).finally(() => onDone()) }
   if (signup) return <AuthScreen socialSignup onCancel={cancel} />
   return <main className="auth-page">
@@ -35,8 +36,8 @@ export function SocialCallbackScreen({ failed, onDone }: { failed: boolean; onDo
       }} /> : <Stack spacing={2} alignItems="center">
         <Typography component="h1" variant="h6">外部サービスでログイン</Typography>
         {error ? <>
-          <AuthNotice kind="danger">{error}</AuthNotice>
-          <IonButton className="auth-button" fill="outline" onClick={cancel}>戻ってやり直す</IonButton>
+          <AuthNotice kind={outcome === 'cancelled' ? 'info' : 'danger'}>{error}</AuthNotice>
+          <IonButton className="auth-button" fill="outline" onClick={cancel}>{outcome === 'cancelled' ? '戻る' : '戻ってやり直す'}</IonButton>
         </> : <Stack spacing={1} alignItems="center" role="status">
           <IonSpinner aria-hidden="true" />
           <Typography>認証を確認しています…</Typography>

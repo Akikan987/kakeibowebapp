@@ -176,7 +176,7 @@ export function BrowserNativeApproval() {
   return <Notice tone="info" sx={{ m: 2 }}>
     <Stack spacing={1}>
       <Typography>家計簿 Nativeへのログイン要求です。自分でアプリから開始した場合だけ許可してください。</Typography>
-      <Typography>{s.account ? `このアカウントで許可: ${s.account.nickname} (${s.account.uid})` : 'いつものGoogle・LINEまたはメールで、このブラウザーへログインしてください。'}</Typography>
+      <Typography>{s.account ? `このアカウントで許可: ${s.account.nickname} (${s.account.uid})` : 'いつもの外部サービスまたはメールで、このブラウザーへログインしてください。'}</Typography>
       <Button disabled={!s.account || busy} onClick={() => { setBusy(true); void (async () => {
         const response = await apiFetch('/auth/native/approve', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Kakeibo-Session': 'cookie' }, body: JSON.stringify({ id }) })
         if (!response.ok) throw new Error('許可できませんでした。アプリから認証をやり直してください。')

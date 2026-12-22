@@ -117,7 +117,7 @@ const toProfile = (profile: Omit<AuthRaw, 'token'>) => ({
   ...(typeof profile.email_verified === 'boolean' ? { emailVerified: profile.email_verified } : {}),
 })
 
-export type SocialProviderId = 'google' | 'line' | 'kakao' | 'x'
+export type SocialProviderId = 'google' | 'line' | 'kakao' | 'x' | 'tomokabu'
 export interface SocialProvider { id: SocialProviderId; name: string; enabled: boolean }
 export const apiSocialProviders = () => request<{ providers: SocialProvider[] }>('/auth/social/providers')
 export const apiSocialConnections = (token: string) => request<{ linked: SocialProviderId[] }>('/auth/social/connections', { token })
