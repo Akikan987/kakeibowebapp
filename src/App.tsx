@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { IonApp, IonButton, IonButtons, IonHeader, IonIcon, IonLabel, IonSkeletonText, IonTabBar, IonTabButton, IonToast, IonToolbar } from '@ionic/react'
 import { add, arrowBack, calendar, calendarOutline, close, home, homeOutline, mailOutline, wallet, walletOutline, list, listOutline, peopleOutline, pieChartOutline, settingsOutline } from 'ionicons/icons'
 import { Notice, Toast } from './components/ui'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { AuthScreen } from './screens/AuthScreen'
 import { SocialCallbackScreen } from './screens/SocialCallbackScreen'
 import { clearAppShortcutFromUrl, parseAppShortcut } from './shortcuts'
@@ -431,7 +432,7 @@ export default function App() {
       <main className="kakeibo-content" ref={content}>
         <div className="kakeibo-content-inner">
           {gmailCompletionBanner}
-          <Suspense fallback={
+          <ErrorBoundary resetKey={tab}><Suspense fallback={
             <div role="status" aria-label="画面を読み込み中" className="kakeibo-loading">
               <IonSkeletonText />
               <IonSkeletonText />
@@ -494,7 +495,7 @@ export default function App() {
               setAddReturnTab(settingsReturnTab === 'add' ? lastTab : settingsReturnTab)
               setTab('add')
             }} onOpenGmailCandidates={openGmailCandidates} />}
-          </Suspense>
+          </Suspense></ErrorBoundary>
         </div>
       </main>
 

@@ -19,6 +19,7 @@ import {
   apiUpgradeSession,
   apiConfirmEmailChange,
   apiDeleteAccount,
+  identityProblem,
   apiLogout,
   apiLogoutAll,
   apiRegister,
@@ -227,11 +228,11 @@ interface Store {
   backToAuth: () => void
   logout: () => Promise<void>
   logoutAll: () => Promise<void>
-  deleteAccount: (currentPassword: string) => Promise<boolean>
+  deleteAccount: (currentPassword: string, code?: string) => Promise<boolean>
   syncNow: (showMessage?: boolean) => Promise<boolean>
   updateAvatar: (file: File | null) => Promise<boolean>
   updateNickname: (nickname: string) => Promise<boolean>
-  requestEmailChange: (newEmail: string, currentPassword: string) => Promise<boolean>
+  requestEmailChange: (newEmail: string, currentPassword: string, code?: string) => Promise<boolean>
   confirmEmailChange: (code: string) => Promise<boolean>
   refreshAccountProfile: () => Promise<void>
   requestCurrentEmailVerification: () => Promise<EmailVerificationChallenge | null>
@@ -720,17 +721,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   )
 
   const requestEmailChange = useCallback(
-    async (newEmail: string, currentPassword: string) => {
+    async (newEmail: string, currentPassword: string, code = '') => {
       if (!account?.token) return false
       try {
-        await apiRequestEmailChange(account.token, newEmail.trim(), currentPassword)
+        await apiRequestEmailChange(account.token, newEmail.trim(), currentPassword, code.trim())
         notify('新しいメールアドレスに確認コードを送りました')
         return true
       } catch (err) {
         const text =
-          err instanceof ApiError && err.status === 401
-            ? '現在のパスワードが違います'
-            : err instanceof ApiError && err.detail.includes('email already used')
+          identityProblem(err)
+            ?? (err instanceof ApiError && err.detail.includes('email already used')
               ? 'このメールアドレスは既に使われています'
               : err instanceof ApiError && err.detail.includes('email unchanged')
                 ? '現在と同じメールアドレスです'
@@ -738,7 +738,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
                   ? 'メールアドレスの形式を確認してください'
                   : err instanceof ApiError && err.detail.includes('email send failed')
                     ? '確認メールを送信できませんでした'
-                    : 'メールアドレスの変更を開始できませんでした'
+                    : 'メールアドレスの変更を開始できませんでした')
         notify(text, 'error')
         return false
       }
@@ -842,12 +842,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const logoutAll = useCallback(() => leaveAccount('all-devices'), [leaveAccount])
 
   const deleteAccount = useCallback(
-    async (currentPassword: string) => {
+    async (currentPassword: string, code = '') => {
       const token = account?.token
       if (!token || !currentPassword) return false
       try {
         if (!pageIsCurrent()) { restartLedgerPage(); return false }
-        const result = await apiDeleteAccount(token, currentPassword, account.uid)
+        const result = await apiDeleteAccount(token, currentPassword, account.uid, code.trim())
         rememberAccountDeletion(result)
         if (!pageIsCurrent()) { restartLedgerPage(); return true }
         await clearLocalData(null)
@@ -868,9 +868,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return true
       } catch (err) {
         notify(
-          err instanceof ApiError && err.status === 401
-            ? '現在のパスワードが違います'
-            : 'アカウントを削除できませんでした',
+          identityProblem(err) ?? 'アカウントを削除できませんでした',
           'error',
         )
         return false

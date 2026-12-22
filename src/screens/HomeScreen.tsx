@@ -132,6 +132,8 @@ function HomeForOwner({ layoutKey, onAddExpense, onSettings, onCandidates, onEdi
   const budgetUsed = !hidden && budget !== undefined && budget > 0
     ? Math.max(0, summary.expenseTotal) / budget
     : undefined
+  // Without a budget the summary at the top already shows the balance.
+  const balanceInHero = daily === undefined
   const panels: Record<HomeSection, ReactNode> = {
     recent: <section className="today-panel" aria-labelledby="home-recent-entries">
       <div className="today-panel__head">
@@ -172,8 +174,8 @@ function HomeForOwner({ layoutKey, onAddExpense, onSettings, onCandidates, onEdi
     </div>,
     balance: !hidden && <section aria-labelledby="home-monthly-balance">
       <IonCard className="ledger-home__card ledger-home__summary">
-        <h2 id="home-monthly-balance">{period}の収支</h2>
-        <p className="ledger-home__balance" data-negative={summary.balance < 0}>{money(summary.balance)}</p>
+        <h2 id="home-monthly-balance">{period}の{balanceInHero ? '収入と支出' : '収支'}</h2>
+        {!balanceInHero && <p className="ledger-home__balance" data-negative={summary.balance < 0}>{money(summary.balance)}</p>}
         <dl className="ledger-home__totals">
           <div><dt>収入</dt><dd>{yen(summary.incomeTotal)}</dd></div>
           <div><dt>支出</dt><dd>{yen(summary.expenseTotal)}</dd></div>
@@ -211,7 +213,7 @@ function HomeForOwner({ layoutKey, onAddExpense, onSettings, onCandidates, onEdi
 
       <section className="today-hero" aria-label="家計の概要">
         <div className="today-hero__lead">
-          <h2>{daily !== undefined ? '今日の予算目安' : period + 'の収支'}</h2>
+          <h2>{balanceInHero ? period + 'の収支' : '今日の予算目安'}</h2>
           <div><strong>{money(daily ?? summary.balance)}</strong>
             <button type="button" aria-label={hidden ? 'ホームの金額を表示' : 'ホームの金額を隠す'} onClick={() => {
               setHidden(!hidden)

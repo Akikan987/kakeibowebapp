@@ -13,6 +13,7 @@ import { refreshAppShell, storageStatus } from '../offline'
 import { useStore } from '../store'
 import type { Category } from '../types'
 import { SocialLogin } from '../components/SocialLogin'
+import { SecondFactorField, secondFactorReady, useSecondFactorNeed } from '../components/SecondFactorField'
 import { EmailVerification } from '../components/EmailVerification'
 import { FinancialImport } from '../components/FinancialImport'
 import { GmailImport } from '../components/GmailImport'
@@ -67,6 +68,8 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
   const [profileBusy, setProfileBusy] = useState(false)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deletePassword, setDeletePassword] = useState('')
+  const [identityCode, setIdentityCode] = useState('')
+  const identityNeed = useSecondFactorNeed(s.account?.token, emailDialogOpen || deleteDialogOpen)
   const [deleteConfirmation, setDeleteConfirmation] = useState('')
   const [deleteBusy, setDeleteBusy] = useState(false)
   const [storage, setStorage] = useState<{ persisted: boolean; usageMb: number | null } | null>(null)
@@ -168,7 +171,7 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
               }} />
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
                 <Button variant="outline" startIcon={<EditRoundedIcon />} onClick={() => { setNicknameDraft(s.account?.nickname ?? ''); setNameDialogOpen(true) }}>名前を変更</Button>
-                <Button variant="outline" startIcon={<EmailRoundedIcon />} onClick={() => { setEmailDraft(s.account?.email ?? ''); setCurrentPassword(''); setEmailCode(''); setEmailStep('request'); setEmailDialogOpen(true) }}>メールを変更</Button>
+                <Button variant="outline" startIcon={<EmailRoundedIcon />} onClick={() => { setEmailDraft(s.account?.email ?? ''); setCurrentPassword(''); setIdentityCode(''); setEmailCode(''); setEmailStep('request'); setEmailDialogOpen(true) }}>メールを変更</Button>
               </Stack>
               <EmailVerification
                 key={`${s.account.uid}:${s.account.email}:${s.account.token}`}
@@ -278,7 +281,7 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
         {section === 'security' && s.account?.token && <AccountSecurity key={s.account.uid} token={s.account.token} />}
         {section === 'danger' && s.loggedIn && <>
           <SectionHeader>アカウントの削除</SectionHeader>
-          <Card><CardContent><Typography variant="body2" color="text.secondary">アカウント、明細、決済方法、割り勘、予算など、サーバーとこの端末にある自分の全データを削除します。この操作は元に戻せません。</Typography><IonButton fill="clear" color="danger" style={{ marginTop: 16 }} onClick={() => { setDeletePassword(''); setDeleteConfirmation(''); setDeleteDialogOpen(true) }}>アカウントと全データを削除</IonButton></CardContent></Card>
+          <Card><CardContent><Typography variant="body2" color="text.secondary">アカウント、明細、決済方法、割り勘、予算など、サーバーとこの端末にある自分の全データを削除します。この操作は元に戻せません。</Typography><IonButton fill="clear" color="danger" style={{ marginTop: 16 }} onClick={() => { setDeletePassword(''); setIdentityCode(''); setDeleteConfirmation(''); setDeleteDialogOpen(true) }}>アカウントと全データを削除</IonButton></CardContent></Card>
         </>}
       </>}
 
@@ -314,11 +317,12 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
           <Typography variant="body2" color="text.secondary">本人確認のため現在のパスワードを確認し、新しいメールアドレスへ6桁コードを送ります。</Typography>
           <Field label="新しいメールアドレス" type="email" value={emailDraft} onChange={(event) => setEmailDraft(event.target.value)} />
           <Field label="現在のパスワード" type="password" value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} />
+          <SecondFactorField need={identityNeed} value={identityCode} onChange={setIdentityCode} />
           <Stack direction="row" spacing={1.5}>
             <Button variant="outline" onClick={() => setEmailDialogOpen(false)}>キャンセル</Button>
-            <Button disabled={profileBusy} onClick={async () => {
+            <Button disabled={profileBusy || !currentPassword || !secondFactorReady(identityNeed, identityCode)} onClick={async () => {
               setProfileBusy(true)
-              try { if (await s.requestEmailChange(emailDraft, currentPassword)) setEmailStep('confirm') }
+              try { if (await s.requestEmailChange(emailDraft, currentPassword, identityCode)) { setIdentityCode(''); setEmailStep('confirm') } }
               finally { setProfileBusy(false) }
             }}>コードを送る</Button>
           </Stack>
@@ -340,12 +344,13 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
           <Typography color="error.main" fontWeight={700}>すべての端末からログアウトされ、保存済みデータは復元できません。</Typography>
           <Typography variant="body2" color="text.secondary">実行するには現在のパスワードと「削除」を入力してください。</Typography>
           <Field label="現在のパスワード" type="password" value={deletePassword} onChange={(event) => setDeletePassword(event.target.value)} />
+          <SecondFactorField need={identityNeed} value={identityCode} onChange={setIdentityCode} />
           <Field label="確認のため「削除」と入力" value={deleteConfirmation} onChange={(event) => setDeleteConfirmation(event.target.value)} />
           <Stack direction="row" spacing={1.5}>
             <Button variant="outline" disabled={deleteBusy} onClick={() => setDeleteDialogOpen(false)}>キャンセル</Button>
-            <Button color="#D32F2F" disabled={deleteBusy || !deletePassword || deleteConfirmation !== '削除'} onClick={async () => {
+            <Button color="#D32F2F" disabled={deleteBusy || !deletePassword || deleteConfirmation !== '削除' || !secondFactorReady(identityNeed, identityCode)} onClick={async () => {
               setDeleteBusy(true)
-              try { if (await s.deleteAccount(deletePassword)) setDeleteDialogOpen(false) }
+              try { if (await s.deleteAccount(deletePassword, identityCode)) setDeleteDialogOpen(false) }
               finally { setDeleteBusy(false) }
             }}>{deleteBusy ? '削除中…' : '完全に削除'}</Button>
           </Stack>

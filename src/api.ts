@@ -233,12 +233,19 @@ export const apiLogout = (token: string, expectedUid?: string) =>
 export const apiLogoutAll = (token: string, expectedUid?: string) =>
   request<{ ok: boolean }>('/auth/logout-all', { method: 'POST', token, expectedUid })
 
-export const apiDeleteAccount = (token: string, currentPassword: string, expectedUid?: string) =>
+export const apiDeleteAccount = (token: string, currentPassword: string, expectedUid?: string, code = '') =>
   request<AccountDeletionResult>('/auth/account', {
     method: 'DELETE',
     token, expectedUid,
-    body: { current_password: currentPassword },
+    body: { current_password: currentPassword, code },
   })
+
+/** The server answers in Japanese when the second factor is missing or wrong. */
+export function identityProblem(err: unknown): string | null {
+  if (!(err instanceof ApiError) || (err.status !== 401 && err.status !== 403)) return null
+  if (err.detail === 'invalid credentials') return '現在のパスワードが違います'
+  return /認証/.test(err.detail) ? err.detail : null
+}
 
 export const apiUpdateAvatar = async (token: string, avatarDataUrl: string) => {
   const profile = await request<AuthRaw>('/auth/profile/avatar', {
@@ -280,11 +287,12 @@ export const apiRequestEmailChange = (
   token: string,
   newEmail: string,
   currentPassword: string,
+  code = '',
 ) =>
   request<{ ok: boolean }>('/auth/profile/email/request', {
     method: 'POST',
     token,
-    body: { new_email: newEmail, current_password: currentPassword },
+    body: { new_email: newEmail, current_password: currentPassword, code },
   })
 
 export const apiConfirmEmailChange = async (token: string, code: string) => {

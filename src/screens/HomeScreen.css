@@ -76,6 +76,10 @@
   overflow-wrap: anywhere;
 }
 
+.ledger-home__summary h2 + .ledger-home__totals {
+  margin-top: 0.625rem;
+}
+
 .ledger-home__balance[data-negative='true'] {
   color: var(--ion-color-danger, currentColor);
 }

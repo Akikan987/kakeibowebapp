@@ -1,0 +1,29 @@
+.error-recovery {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 3rem 1.25rem;
+  color: var(--kakeibo-text, inherit);
+  font-family: inherit;
+}
+
+.error-recovery h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.error-recovery p {
+  margin: 0;
+  line-height: 1.7;
+}
+
+.error-recovery button {
+  min-height: 2.75rem;
+  border: 1px solid currentColor;
+  border-radius: 0.75rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}

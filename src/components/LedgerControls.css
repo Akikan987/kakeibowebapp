@@ -31,9 +31,16 @@
 }
 
 .ledger-nav-row ion-badge {
-  max-width: 30%;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  flex-shrink: 0;
+  min-width: 1.75rem;
+  max-width: 40%;
+  padding: 0.25rem 0.5rem;
+  border-radius: 1rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ledger-nav-icon {

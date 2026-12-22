@@ -6,6 +6,7 @@ import App from './App'
 import { StoreProvider } from './store'
 import { setupOffline } from './offline'
 import { AppThemeProvider } from './theme'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import './index.css'
 import { isHybridNative } from './native/runtime'
 import { BrowserNativeApproval, NativeIntegration } from './components/NativeIntegration'
@@ -31,13 +32,13 @@ if (import.meta.env.DEV && new URLSearchParams(location.search).get('design-prev
     if (!pageIsCurrent()) return
     root.render(
     <StrictMode>
-      <AppThemeProvider>
+      <ErrorBoundary><AppThemeProvider>
         <StoreProvider>
           <BrowserNativeApproval />
           <App />
           <NativeIntegration />
         </StoreProvider>
-      </AppThemeProvider>
+      </AppThemeProvider></ErrorBoundary>
     </StrictMode>,
     )
   }).catch(() => root.render(<main role="alert">端末の家計簿を開けませんでした。<button onClick={() => location.reload()}>再試行</button></main>))
