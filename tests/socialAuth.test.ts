@@ -47,6 +47,17 @@ test('外部認証の初回登録は専用のエンドポイントを使う', as
   })
 })
 
+test('外部サービスが確認済みのメールでは、確認コードなしでアカウントを受け取る', async (t) => {
+  const profile = { nickname: 'test', email: 'test@example.com' }
+  let response: unknown = { status: 'signup', provider: 'tomokabu', profile }
+  t.mock.method(globalThis, 'fetch', async () => Response.json(response))
+  assert.deepEqual(await apiSocialComplete(), response)
+  response = { status: 'authenticated', account: { token: 'cookie', uid: 'uid', ...profile, phone: null, avatar_data_url: '', email_verified: true } }
+  const registered = await apiSocialRegister(profile.email, profile.nickname, '')
+  assert.equal(registered.status, 'authenticated')
+  if (registered.status === 'authenticated') assert.equal(registered.account.emailVerified, true)
+})
+
 test('解除にはBearer認証と現在のパスワード、取消にはPOSTを使う', async (t) => {
   const calls: string[] = []
   t.mock.method(globalThis, 'fetch', async (url, options) => {

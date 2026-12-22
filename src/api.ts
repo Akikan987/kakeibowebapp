@@ -126,16 +126,22 @@ export const apiSocialStart = (provider: SocialProviderId, token?: string, passw
 export const apiSocialUnlink = (provider: SocialProviderId, token: string, password: string) =>
   request<{ ok: boolean }>(`/auth/social/${provider}/connection`, { method: 'DELETE', token, body: { current_password: password } })
 export const apiSocialCancel = () => request<{ ok: boolean }>('/auth/social/cancel', { method: 'POST', body: {} })
+/** Name and verified email the service shared for a first sign-up; either can be empty. */
+export interface SocialSignupProfile { nickname: string; email: string }
 export interface MfaChallenge { status: 'mfa_required'; challenge: string }
 
 export const apiSocialComplete = async (token?: string, supportsMfa = false) => {
   const response = await request<
-    { status: 'authenticated'; account: AuthRaw } | { status: 'signup'; provider: SocialProviderId } | { status: 'linked' } | MfaChallenge
+    { status: 'authenticated'; account: AuthRaw } | { status: 'signup'; provider: SocialProviderId; profile?: SocialSignupProfile } | { status: 'linked' } | MfaChallenge
   >('/auth/social/complete', { method: 'POST', token, body: supportsMfa ? { supports_mfa: true } : {} })
   return response.status === 'authenticated' ? { status: 'authenticated' as const, account: toAccount(response.account) } : response
 }
-export const apiSocialRegister = async (email: string, nickname: string, password: string) =>
-  request<RegistrationChallenge>('/auth/social/register', { method: 'POST', body: { email, nickname, password } })
+/** An email address the service already verified creates the account at once; any other needs a mailed code. */
+export const apiSocialRegister = async (email: string, nickname: string, password: string) => {
+  const response = await request<RegistrationChallenge | { status: 'authenticated'; account: AuthRaw }>(
+    '/auth/social/register', { method: 'POST', body: { email, nickname, password } })
+  return response.status === 'authenticated' ? { status: 'authenticated' as const, account: toAccount(response.account) } : response
+}
 
 export interface RegistrationChallenge {
   status: 'verification_required'

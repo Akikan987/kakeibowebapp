@@ -164,7 +164,7 @@
 
 .entry-keypad button {
   display: grid;
-  min-height: clamp(44px, 6.25svh, 56px);
+  min-height: clamp(44px, calc((100svh - var(--kakeibo-safe-top) - var(--kakeibo-safe-bottom)) * .06), 56px);
   place-items: center;
   background: var(--entry-control);
   font: inherit;

@@ -8,7 +8,7 @@ import { isAndroidNative } from '../native/notifications'
 import { isHybridNative } from '../native/runtime'
 import { beginNativeLogin, openAccountInBrowser } from '../native/auth'
 
-const labels: Record<SocialProviderId, string> = { google: 'Google', line: 'LINE', kakao: 'KakaoTalk', x: 'X', tomokabu: 'トモカブ' }
+export const socialLabels: Record<SocialProviderId, string> = { google: 'Google', line: 'LINE', kakao: 'KakaoTalk', x: 'X', tomokabu: 'トモカブ' }
 export const socialError = (error: unknown) => {
   if (error instanceof ApiError) {
     if (error.status === 404) return '外部ログインは準備中です。通常のログインをご利用ください。'
@@ -94,7 +94,7 @@ export function SocialLogin({ token, disabled = false, onBusyChange }: { token?:
     <Typography variant="caption" color="text.secondary">{token ? '連携先は各サービス1アカウントです。解除時は、この端末以外のログインも無効になります。' : '登録済みの方は、いつもの方法でログインして「設定」から連携してください。同じメールでも自動統合しません。'}</Typography>
     {error && !selection && <AuthNotice kind="danger" action={!providers.length && !loading ? <IonButton className="auth-button" fill="clear" onClick={() => setAttempt((v) => v + 1)}>再試行</IonButton> : undefined}>{error}</AuthNotice>}
     {notice && <AuthNotice kind="success">{notice}</AuthNotice>}
-    {selection && <Modal title={`${labels[selection]}${linked.includes(selection) ? 'の連携を解除' : 'と連携'}`} dismissible={!busy} onClose={() => { if (!busy) setSelection(null) }}>
+    {selection && <Modal title={`${socialLabels[selection]}${linked.includes(selection) ? 'の連携を解除' : 'と連携'}`} dismissible={!busy} onClose={() => { if (!busy) setSelection(null) }}>
       <form onSubmit={(event) => { event.preventDefault(); if (!busy) void submit() }}><Stack spacing={2}>
         <Typography variant="body2">家計簿の現在のパスワードを入力してください。{!linked.includes(selection) && '続けると外部サービスの認証画面が開きます。'}</Typography>
         <AuthInput label="現在のパスワード" name="password" type="password" required autocomplete="current-password" value={password} onValueChange={setPassword} />

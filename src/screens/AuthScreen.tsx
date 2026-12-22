@@ -3,8 +3,8 @@ import { IonButton, IonCard, IonCardContent, IonIcon, IonLabel, IonSegment, IonS
 import { calculatorOutline, eyeOffOutline, eyeOutline, keyOutline } from 'ionicons/icons'
 import { Divider, Stack, Typography } from '@mui/material'
 import { AuthInput, AuthNotice, sixDigitCode } from '../components/AuthUi'
-import { SocialLogin, socialError } from '../components/SocialLogin'
-import { ApiError, apiCompletePasskeyLogin, apiConfirmRegistration, apiPasskeyLoginOptions, apiSocialRegister, type MfaChallenge } from '../api'
+import { SocialLogin, socialError, socialLabels } from '../components/SocialLogin'
+import { ApiError, apiCompletePasskeyLogin, apiConfirmRegistration, apiPasskeyLoginOptions, apiSocialRegister, type MfaChallenge, type SocialProviderId, type SocialSignupProfile } from '../api'
 import { MfaChallengeForm } from '../components/MfaChallengeForm'
 import { getPasskey, passkeyError, passkeysSupported } from '../passkeys'
 import { useStore } from '../store'
@@ -15,14 +15,16 @@ import { APP_ORIGIN, isHybridNative } from '../native/runtime'
 
 type Step = 'login' | 'register' | 'verifyRegistration' | 'resetRequest' | 'resetConfirm'
 
-function PasswordField({ label, value, onChange, confirm = false, error = false, creating = false }: {
-  label: string; value: string; onChange: (value: string) => void; confirm?: boolean; error?: boolean; creating?: boolean
+export type SocialSignup = SocialSignupProfile & { provider: SocialProviderId }
+
+function PasswordField({ label, value, onChange, confirm = false, error = false, creating = false, optional = false }: {
+  label: string; value: string; onChange: (value: string) => void; confirm?: boolean; error?: boolean; creating?: boolean; optional?: boolean
 }) {
   const [visible, setVisible] = useState(false)
   return <AuthInput
     label={label}
     name={confirm ? 'password-confirmation' : 'password'}
-    required
+    required={!optional}
     value={value}
     onValueChange={onChange}
     type={visible ? 'text' : 'password'}
@@ -30,7 +32,9 @@ function PasswordField({ label, value, onChange, confirm = false, error = false,
     minlength={creating ? 8 : 1}
     maxlength={256}
     errorText={error ? 'パスワードが一致していません' : undefined}
-    helperText={creating && !confirm ? '8文字以上。アカウントの管理や予備のログインに使います。' : undefined}
+    helperText={!creating || confirm ? undefined : optional
+      ? '空欄でも始められます。入れる場合は8文字以上で、予備のログインやアカウントの管理に使います。'
+      : '8文字以上。アカウントの管理や予備のログインに使います。'}
   >
     <IonButton slot="end" type="button" fill="clear" aria-label={`${label}を${visible ? '隠す' : '表示'}`} onClick={() => setVisible((current) => !current)}>
       <IonIcon slot="icon-only" icon={visible ? eyeOffOutline : eyeOutline} aria-hidden="true" />
@@ -38,14 +42,14 @@ function PasswordField({ label, value, onChange, confirm = false, error = false,
   </AuthInput>
 }
 
-export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: boolean; onCancel?: () => void }) {
+export function AuthScreen({ socialSignup, onCancel }: { socialSignup?: SocialSignup; onCancel?: () => void }) {
   const s = useStore()
   const [revocationNotice, setRevocationNotice] = useState(needsGmailRevocationNotice)
   const [logoutNotice, setLogoutNotice] = useState(getLogoutNotice)
   const [step, setStep] = useState<Step>(socialSignup ? 'register' : 'login')
   const [identifier, setIdentifier] = useState('')
-  const [nickname, setNickname] = useState('')
-  const [email, setEmail] = useState('')
+  const [nickname, setNickname] = useState(socialSignup?.nickname ?? '')
+  const [email, setEmail] = useState(socialSignup?.email ?? '')
   const [password, setPassword] = useState('')
   const [passwordConfirm, setPasswordConfirm] = useState('')
   const [code, setCode] = useState('')
@@ -56,6 +60,10 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
   const go = (next: Step) => { s.clearMessage(); setError(''); setPassword(''); setPasswordConfirm(''); setStep(next) }
   const mismatch = passwordConfirm !== '' && password !== passwordConfirm
   const creating = step === 'register' || step === 'resetConfirm'
+  // The service has already verified this address, so neither a mailed code nor a password is needed.
+  const inherited = step === 'register' && Boolean(socialSignup?.email) && email.trim().toLowerCase() === socialSignup?.email
+  const confirming = creating && !(inherited && !password)
+  const passwordInvalid = confirming && (!passwordConfirm || password !== passwordConfirm)
   const showAuthError = (err: unknown) => {
     if (err instanceof ApiError && err.detail === 'phone enrollment discontinued') {
       go('register')
@@ -66,7 +74,7 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
   }
   const legalBase = isHybridNative() ? APP_ORIGIN : ''
   const submit = async () => {
-    if (busy || (creating && (!passwordConfirm || password !== passwordConfirm))) return
+    if (busy || passwordInvalid) return
     setBusy(true)
     setError('')
     try {
@@ -81,6 +89,11 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
         const challenge = socialSignup
           ? await apiSocialRegister(email, nickname, password)
           : await s.register(email, nickname, password)
+        if (challenge.status === 'authenticated') {
+          await s.acceptSocialAccount(challenge.account, true)
+          onCancel?.()
+          return
+        }
         setVerificationId(challenge.verification_id)
         setCode('')
         setStep('verifyRegistration')
@@ -155,7 +168,9 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
           <Divider><Typography variant="caption" color="text.secondary">またはメールなどで{step === 'login' ? 'ログイン' : '登録'}</Typography></Divider>
         </> : <Typography variant="h6" component="h2">{socialSignup ? '初回の登録を完了する' : step === 'verifyRegistration' ? 'メールアドレスを確認' : 'パスワードを再設定'}</Typography>}
 
-        {socialSignup && <AuthNotice kind="info">外部サービスの認証が完了しました。初回だけ家計簿の登録情報と予備のパスワードを設定します。次回から外部サービスでログインできます。登録済みの方は戻って通常ログイン後、設定から連携してください。</AuthNotice>}
+        {socialSignup && <AuthNotice kind="info">{socialSignup.email
+          ? `${socialLabels[socialSignup.provider]}に登録されている内容を引き継ぎました。このまま始められます。`
+          : '外部サービスの認証が完了しました。初回だけ家計簿の登録情報と予備のパスワードを設定します。'}次回から外部サービスでログインできます。登録済みの方は戻って通常ログイン後、設定から連携してください。</AuthNotice>}
         <form onSubmit={(event) => { event.preventDefault(); void submit() }}>
           <Stack spacing={2.5}>
             {step === 'login' && <AuthInput label="メール / ニックネーム / 電話番号" name="username" required autocomplete="username" value={identifier} onValueChange={setIdentifier} />}
@@ -167,11 +182,11 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
             </>}
             {step === 'resetRequest' && <Typography variant="body2" color="text.secondary">登録したメールアドレスへ、再設定用の6桁コードを送ります。</Typography>}
             {(step === 'resetConfirm' || step === 'verifyRegistration') && <AuthInput label="メールに届いた6桁コード" name="code" required autocomplete="one-time-code" value={code} onValueChange={setCode} normalizeValue={sixDigitCode} inputmode="numeric" pattern="[0-9]{6}" maxlength={6} />}
-            {step !== 'resetRequest' && step !== 'verifyRegistration' && <PasswordField label={step === 'resetConfirm' ? '新しいパスワード' : 'パスワード'} value={password} onChange={setPassword} creating={creating} />}
-            {creating && <PasswordField label="パスワード（確認）" value={passwordConfirm} onChange={setPasswordConfirm} creating confirm error={mismatch} />}
+            {step !== 'resetRequest' && step !== 'verifyRegistration' && <PasswordField label={step === 'resetConfirm' ? '新しいパスワード' : 'パスワード'} value={password} onChange={setPassword} creating={creating} optional={inherited} />}
+            {confirming && <PasswordField label="パスワード（確認）" value={passwordConfirm} onChange={setPasswordConfirm} creating confirm error={mismatch} />}
             {error && <AuthNotice kind="danger">{error}</AuthNotice>}
             {step === 'register' && <Typography variant="caption" color="text.secondary">登録前に、下の利用規約とプライバシーポリシーをご確認ください。</Typography>}
-            <IonButton className="auth-button" type="submit" expand="block" disabled={busy || (creating && (!passwordConfirm || mismatch)) || (step === 'verifyRegistration' && code.length !== 6)}>
+            <IonButton className="auth-button" type="submit" expand="block" disabled={busy || passwordInvalid || (step === 'verifyRegistration' && code.length !== 6)}>
               {busy ? '処理中…' : step === 'login' ? 'ログイン' : step === 'register' ? '登録してはじめる' : step === 'verifyRegistration' ? '確認して登録を完了' : step === 'resetRequest' ? 'コードを送る' : 'パスワードを再設定'}
             </IonButton>
             {step === 'verifyRegistration' && <>
@@ -182,6 +197,7 @@ export function AuthScreen({ socialSignup = false, onCancel }: { socialSignup?: 
                   const challenge = socialSignup
                     ? await apiSocialRegister(email, nickname, password)
                     : await s.register(email, nickname, password)
+                  if (challenge.status === 'authenticated') { await s.acceptSocialAccount(challenge.account, true); onCancel?.(); return }
                   setVerificationId(challenge.verification_id)
                   setCode('')
                 } catch (err) { showAuthError(err) } finally { setBusy(false) }

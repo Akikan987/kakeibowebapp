@@ -7,19 +7,19 @@ import { MfaChallengeForm } from '../components/MfaChallengeForm'
 import { socialError } from '../components/SocialLogin'
 import { socialFailureMessage, type SocialOutcome } from '../socialCallback'
 import { useStore } from '../store'
-import { AuthScreen } from './AuthScreen'
+import { AuthScreen, type SocialSignup } from './AuthScreen'
 
 export function SocialCallbackScreen({ outcome, onDone }: { outcome: SocialOutcome; onDone: (linked?: boolean) => void }) {
   const s = useStore()
   const started = useRef(false)
-  const [signup, setSignup] = useState(false)
+  const [signup, setSignup] = useState<SocialSignup | null>(null)
   const [mfa, setMfa] = useState<MfaChallenge | null>(null)
   const [error, setError] = useState(socialFailureMessage(outcome))
   useEffect(() => {
     if (started.current || outcome !== 'complete') return
     started.current = true // StrictMode must not exchange a one-use flow twice.
     void apiSocialComplete(s.account?.token, true).then(async (response) => {
-      if (response.status === 'signup') { setSignup(true); return }
+      if (response.status === 'signup') { setSignup({ provider: response.provider, nickname: '', email: '', ...response.profile }); return }
       if (response.status === 'mfa_required') { setMfa(response); return }
       if (response.status === 'authenticated') await s.acceptSocialAccount(response.account)
       else s.notify('外部サービスと連携しました')
@@ -27,7 +27,7 @@ export function SocialCallbackScreen({ outcome, onDone }: { outcome: SocialOutco
     }).catch((err: unknown) => setError(socialError(err)))
   }, [outcome, onDone, s])
   const cancel = () => { void apiSocialCancel().catch(() => undefined).finally(() => onDone()) }
-  if (signup) return <AuthScreen socialSignup onCancel={cancel} />
+  if (signup) return <AuthScreen socialSignup={signup} onCancel={cancel} />
   return <main className="auth-page">
     <IonCard className="auth-card"><IonCardContent>
       {mfa ? <MfaChallengeForm challenge={mfa} onCancel={cancel} onAuthenticated={async (account) => {
