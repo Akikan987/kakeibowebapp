@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { IonApp, IonButton, IonButtons, IonHeader, IonIcon, IonLabel, IonSkeletonText, IonTabBar, IonTabButton, IonToast, IonToolbar } from '@ionic/react'
-import { add, arrowBack, calendar, calendarOutline, close, home, homeOutline, mailOutline, wallet, walletOutline, list, listOutline, peopleOutline, pieChartOutline, settingsOutline } from 'ionicons/icons'
+import { IonApp, IonButton, IonButtons, IonHeader, IonIcon, IonLabel, IonSkeletonText, IonSpinner, IonTabBar, IonTabButton, IonToast, IonToolbar } from '@ionic/react'
+import { add, arrowBack, calendar, calendarOutline, close, home, homeOutline, mailOutline, wallet, walletOutline, list, listOutline, peopleOutline, pieChartOutline, refreshOutline, settingsOutline } from 'ionicons/icons'
 import { Notice, Toast } from './components/ui'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { AuthScreen } from './screens/AuthScreen'
@@ -15,6 +15,7 @@ import { socialOutcome } from './socialCallback'
 import { isAndroidNative, nativeNotificationCommand } from './native/notifications'
 import { createGmailCompletion, GMAIL_COMPLETION_KEY, gmailCandidateAction, gmailCompletionPending, gmailOpenReason, type GmailOpenReason } from './imports/gmail'
 import { prefetchScreenAssets } from './screenPrefetch'
+import { usePullToRefresh } from './pullToRefresh'
 import { isHybridNative, isHybridAndroid, KakeiboDevice } from './native/runtime'
 
 const AddScreen = lazy(() => import('./screens/AddScreen').then((module) => ({ default: module.AddScreen })))
@@ -166,6 +167,9 @@ export default function App() {
     return true
   }, [closeEntry])
   const content = useRef<HTMLElement>(null)
+  const { syncNow } = s
+  const refresh = useCallback(() => syncNow(true), [syncNow])
+  const pull = usePullToRefresh(content, s.loggedIn && tab !== 'add', refresh)
   const listOffset = useRef(0)
   useLayoutEffect(() => {
     if (content.current) content.current.scrollTop = tab === 'list' ? listOffset.current : 0
@@ -430,6 +434,11 @@ export default function App() {
       </IonHeader>}
 
       <main className="kakeibo-content" ref={content}>
+        {pull.offset > 0 && <div className="kakeibo-pull" data-ready={pull.ready || undefined} role={pull.refreshing ? 'status' : undefined}
+          style={{ transform: `translate(-50%, ${pull.offset}px)` }}>
+          {pull.refreshing ? <IonSpinner name="crescent" aria-hidden="true" /> : <IonIcon icon={refreshOutline} aria-hidden="true" />}
+          <span>{pull.refreshing ? '同期中…' : pull.ready ? '離すと更新' : '引っ張って更新'}</span>
+        </div>}
         <div className="kakeibo-content-inner">
           {gmailCompletionBanner}
           <ErrorBoundary resetKey={tab}><Suspense fallback={

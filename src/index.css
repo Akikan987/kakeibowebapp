@@ -212,6 +212,36 @@ html[data-theme] body {
   scroll-padding: 12px 0;
 }
 
+.kakeibo-pull {
+  position: fixed;
+  z-index: 5;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: -44px;
+  padding: 8px 14px;
+  border: 1px solid var(--kakeibo-border);
+  border-radius: 999px;
+  background: var(--kakeibo-surface);
+  color: var(--kakeibo-text);
+  font-size: .8125rem;
+  pointer-events: none;
+}
+
+.kakeibo-pull ion-icon,
+.kakeibo-pull ion-spinner {
+  width: 18px;
+  height: 18px;
+  transition: transform .15s;
+}
+
+.kakeibo-pull[data-ready] ion-icon { transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .kakeibo-pull ion-icon { transition: none; }
+}
+
 .kakeibo-content-inner {
   width: 100%;
   max-width: var(--kakeibo-content-width);

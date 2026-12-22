@@ -23,6 +23,7 @@ import {
 import { applySyncChanges, readSyncSnapshot } from './sync/local'
 import { exchangeChanges } from './sync/delta'
 import { reuseUnchangedRows } from './sync/records'
+import { syncRetryDelay } from './sync/retry'
 import { memberBalances, monthlySummary } from './domain/ledger'
 import { postAutomaticRecurring } from './domain/planningPersistence'
 import {
@@ -414,7 +415,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // 圏外で保存したデータは、オンライン復帰時に自動で再送する。
-  // サーバーだけが停止している場合にも、未同期中は1分ごとに再試行する。
+  // サーバーだけが停止している場合にも、未同期中は1分ごと、受信だけの失敗は5分ごとに再試行する。
   useEffect(() => {
     if (!account?.token) return
     const retry = () => void syncNow(false)
@@ -423,15 +424,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     window.addEventListener('online', retry)
     document.addEventListener('visibilitychange', onVisible)
-    const timer = hasPendingChanges
-      ? window.setInterval(retry, 60 * 1000)
-      : undefined
+    const delay = syncRetryDelay(hasPendingChanges, syncError)
+    const timer = delay === null ? undefined : window.setInterval(retry, delay)
     return () => {
       window.removeEventListener('online', retry)
       document.removeEventListener('visibilitychange', onVisible)
       if (timer !== undefined) window.clearInterval(timer)
     }
-  }, [account, hasPendingChanges, syncNow])
+  }, [account, hasPendingChanges, syncError, syncNow])
 
   // 開いたまま日付が変わったときと、戻ってきたときにも登録日を確かめる。
   useEffect(() => {
