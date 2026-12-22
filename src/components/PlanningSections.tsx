@@ -326,7 +326,7 @@ function RecurringModal({ draft, onChange, onClose, onSave }: { draft: Recurring
   }
   return <Modal title={draft.editingId ? '定期項目を編集' : '定期項目を追加'} onClose={onClose}>
     <Stack spacing={2}>
-      <IonSegment value={draft.type} aria-label="定期項目の種類" onIonChange={(event) => {
+      <IonSegment className="planning-segment" value={draft.type} aria-label="定期項目の種類" onIonChange={(event) => {
         const { value } = event.detail
         if (value === TYPE_EXPENSE || value === TYPE_INCOME) changeType(value)
       }}>

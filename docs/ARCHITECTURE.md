@@ -90,7 +90,15 @@ Gmail追加の本番確認: Web/APIを更新し、公開HTML・`/assets/index-CP
 ```text
 src/
   App.tsx                 タブ・画面遷移
-  store.tsx               Reactの状態・操作・認証と同期の調整
+  store.tsx               Reactの状態・同期・定期項目の自動登録の起点
+  store/
+    contract.ts           画面から見えるstoreの型
+    context.ts            storeが操作フックへ渡す値
+    useAccountActions.ts  ログイン・プロフィール・ログアウト・退会
+    useLedgerActions.ts   明細・メンバー・清算・品目
+    usePaymentActions.ts  決済方法・チャージ
+    usePlanningActions.ts 定期項目・予算・カード請求
+    backup.ts             CSV/JSONの書き出しと取り込み（使うときだけ読み込む）
   db.ts                   IndexedDBのスキーマ・初期値・読み出し
   api.ts                  HTTPとサーバー形式への変換
   sync/
@@ -117,11 +125,11 @@ scripts/                  アイコン・紹介画像の生成と確認
 docs/                     設計・検証記録
 ```
 
-`domain/`と`sync/records.ts`にはReactやHTTPの副作用を持ち込まない。新規の集計ロジックは画面やstoreに埋め込まず、純粋関数とテストを追加する。既存のCRUDはまだstoreに残しており、すべての分割を完了したわけではない。
+`domain/`と`sync/records.ts`にはReactやHTTPの副作用を持ち込まない。新規の集計ロジックは画面やstoreに埋め込まず、純粋関数とテストを追加する。操作は`store/`のフックに分け、フックは`StoreContext`から使う値だけを受け取る。
 
 ## 同期の安全性と省データ化
 
-2026-07-30に時刻ベースの差分同期で取りこぼしが起き、全件同期へ移行した経緯がある。今回は`since: 0`と削除済みレコードを含む全件送信を維持する。
+2026-07-30に時刻ベースの差分同期で取りこぼしが起き、全件同期へ移行した経緯がある。当時は`since: 0`と削除済みレコードを含む全件送信に戻した。現在はサーバーの位置（cursor）を使い、変更した行だけを送受信する。詳細はサーバー側の`docs/SYNC.md`。
 
 1. IndexedDBの13テーブルを読み取りトランザクションで取得する。
 2. `POST /sync`へ全件と`omit_unchanged: true`を送る。
@@ -194,9 +202,7 @@ node --experimental-strip-types scripts/verify-pr.mjs
 - 銀行・カード会社APIとの自動連携、両OSのネイティブアプリ・OSホーム画面ウィジェット、リボ・分割払い専用の計算は未実装。現状のカード予定と手動残高だけでは実際の請求・残高を保証できない。
 - 返金によるカードのマイナス請求の翌月繰越や銀行への返金入金、割り勘の現金受け渡しの口座反映は自動化していない。
 - 最新変更のAndroid／iPhone実機検証と、実ユーザー同士の招待承認の通し確認は未実施。合成データでのテストとブラウザー検証とは分けて扱う。
-- 上り通信の差分化には、端末時計ではなくサーバー側リビジョンと再取得・復旧手順が必要。今回の省略フラグだけで代用しない。
 - 削除済み行の整理は、長期間オフラインの端末との整合性設計後に行う。
 - LWWは引き続き端末の`updatedAt`に依存し、時計が進んだ端末の競合まで解決するものではない。
-- storeの認証・編集操作は回帰テストを増やしながら段階的に切り出す。
 
 実装時に確認した一次資料: [Dexieのトランザクション](https://dexie.org/docs/Dexie/Dexie.transaction())、[SQLAlchemyのORM SELECT](https://docs.sqlalchemy.org/en/20/orm/queryguide/select.html)。

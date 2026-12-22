@@ -210,6 +210,12 @@
   margin-inline-start: auto;
 }
 
+.planning-segment ion-segment-button {
+  --color: var(--kakeibo-muted);
+  --color-checked: var(--ion-color-primary);
+  min-height: 44px;
+}
+
 .planning-recurring__review {
   display: flex;
   align-items: center;

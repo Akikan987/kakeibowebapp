@@ -20,6 +20,20 @@ function screenAssetManifest(): Plugin {
   }
 }
 
+/**
+ * @ionic/core/components/package.json declares `sideEffects: false`, but Vite reads only
+ * the package root. Without this every Ionic control ships, used or not.
+ */
+function dropUnusedIonicControls(): Plugin {
+  return {
+    name: 'drop-unused-ionic-controls',
+    apply: 'build',
+    transform(_code, id) {
+      return /\/@ionic\/core\/components\/[^/]+\.js$/.test(id.replaceAll('\\', '/')) ? { moduleSideEffects: false } : null
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => ({
   publicDir: mode === 'native' ? false : 'public',
   define: {
@@ -57,6 +71,7 @@ export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     tailwindcss(),
+    dropUnusedIonicControls(),
     screenAssetManifest(),
     VitePWA({
       disable: mode === 'native',

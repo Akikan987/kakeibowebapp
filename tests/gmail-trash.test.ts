@@ -45,7 +45,7 @@ test('Gmail import acknowledgement passes the saved expense ID, never for dismis
 })
 
 test('Saved expense ID is returned after local write and relayed through AddScreen to Gmail ACK', async () => {
-  const store = await readFile(new URL('../src/store.tsx', import.meta.url), 'utf8')
+  const store = await readFile(new URL('../src/store/useLedgerActions.ts', import.meta.url), 'utf8')
   const save = store.slice(store.indexOf('const saveExpense ='), store.indexOf('const deleteExpense ='))
   const singleWrite = save.indexOf('await writeExpense(')
   assert.ok(singleWrite >= 0 && singleWrite < save.lastIndexOf('return id'))

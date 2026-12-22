@@ -12,10 +12,11 @@ import { gmailPush } from '../native/gmailPush'
 import { completeNativeLogin, nativeReturnId, openAccountInBrowser } from '../native/auth'
 import { widgetSnapshot } from '../native/widget'
 import type { Account } from '../types'
-import { clearNativeExports } from '../native/files'
 import './IntegrationControls.css'
 
 const REMINDER_ID = 41001
+/** The file plug-ins are used by the installed app only. */
+const clearNativeExports = async () => (await import('../native/files')).clearNativeExports()
 export const reminderKey = (owner: string) => `kakeibo:native-reminder:${owner}`
 let deviceQueue = Promise.resolve()
 
