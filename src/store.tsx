@@ -45,8 +45,8 @@ import { clearDrafts, type ExpenseDraft } from './entries/draft'
 import { MAX_ENTRY_YEN, parseYenAmount } from './entries/amount'
 import { deleteExpenseWrite, DuplicateFinancialMessageError, ExpenseChangedError, undoExpenseWrite, writeExpense, type ExpenseUndo } from './entries/persistence'
 import { writeReviewedPayment } from './entries/reviewedPayment'
-import { isPlanningAmount, recurringSource, type BulkPlanningResult } from './domain/planning'
-import { copyMissingBudgets, newBudgetId, postRecurring } from './domain/planningPersistence'
+import { automaticStart, isPlanningAmount, recurringSource, type BulkPlanningResult } from './domain/planning'
+import { copyMissingBudgets, newBudgetId, postAutomaticRecurring, postRecurring } from './domain/planningPersistence'
 import { saveSettlement, saveCashAccount as persistCashAccount, saveTransfer as persistTransfer, saveRefund as persistRefund } from './finance/persistence'
 import { refundAdjustments, refundTotal } from './finance/ledger'
 import { validateFinance } from './finance/validation'
@@ -148,6 +148,7 @@ export interface RecurringTemplateDraft {
   paymentMethodId: string
   dayOfMonth: number
   active: boolean
+  autoPost: boolean
 }
 
 export interface CardStatementDraft {
@@ -265,6 +266,7 @@ interface Store {
   // 定期項目
   saveRecurringTemplate: (draft: RecurringTemplateDraft) => Promise<boolean>
   deleteRecurringTemplate: (template: RecurringTemplate) => Promise<void>
+  automateRecurringTemplates: () => Promise<void>
   copyBudgets: (source: string, target: string, reviewed: Budget[]) => Promise<BulkPlanningResult | false>
   registerRecurringTemplates: (reviewed: RecurringTemplate[], year: number, month: number) => Promise<BulkPlanningResult | false>
   registerRecurringTemplate: (template: RecurringTemplate, year: number, month: number, reviewedEquivalent?: Expense) => Promise<boolean>
@@ -455,6 +457,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setExpenseRefunds((old) => reuseUnchangedRows(old, er))
   }, [])
 
+  /** 登録日を迎えた定期項目を記録する。ログイン中は、ほかの端末の変更を受け取った後にだけ呼ぶ。 */
+  const recordDueItems = useCallback(async () => {
+    if (!pageIsCurrent()) return 0
+    const added = await postAutomaticRecurring().catch(() => 0)
+    if (added) {
+      changeVersionRef.current += 1
+      localStorage.setItem(LS_DIRTY, '1')
+      setHasPendingChanges(true)
+      await reload()
+      notify(`定期項目を${added}件、自動で登録しました`)
+    }
+    return added
+  }, [notify, reload])
+
   // ---------------- 同期 ----------------
 
   const syncNow = useCallback(
@@ -508,9 +524,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await reload()
         // 重複整理で消した分をサーバーにも伝える
         if (deduped) pendingSyncRef.current = true
+        const recorded = await recordDueItems()
+        if (recorded) pendingSyncRef.current = true
         // 削除を取り消した場合は、自動同期でも知らせる
         if (res.notices.length) notify(res.notices.join('。\n'))
-        else if (showMessage) notify('同期しました')
+        else if (showMessage && !recorded) notify('同期しました')
         return true
       } catch (err) {
         setSyncError(true)
@@ -539,7 +557,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }
       }
     },
-    [account, notify, reload, clearLedgerView],
+    [account, notify, recordDueItems, reload, clearLedgerView],
   )
 
   const autoSync = useCallback(() => {
@@ -587,6 +605,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // Re-read in case another login completed while the startup upgrade was in flight.
       savedAccount = readAccount()
       if (savedAccount?.token) void syncNow(false, savedAccount.token)
+      else await recordDueItems()
     })()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -610,6 +629,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (timer !== undefined) window.clearInterval(timer)
     }
   }, [account, hasPendingChanges, syncNow])
+
+  // 開いたまま日付が変わったときと、戻ってきたときにも登録日を確かめる。
+  useEffect(() => {
+    const check = () => {
+      if (document.visibilityState !== 'visible') return
+      if (account?.token) void syncNow(false)
+      else void recordDueItems()
+    }
+    const timer = window.setInterval(check, 60 * 60 * 1000)
+    if (!account?.token) document.addEventListener('visibilitychange', check)
+    return () => {
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [account, recordDueItems, syncNow])
 
   // ---------------- 認証 ----------------
 
@@ -1404,6 +1438,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         notify('決済方法を選んでください', 'error')
         return false
       }
+      const previous = draft.editingId ? await db.recurringTemplates.get(draft.editingId) : undefined
       await db.recurringTemplates.put({
         id: draft.editingId ?? newId(),
         title,
@@ -1413,16 +1448,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         paymentMethodId: draft.type === TYPE_INCOME ? '' : draft.paymentMethodId,
         dayOfMonth: draft.dayOfMonth,
         active: draft.active,
+        autoPostFromMillis: automaticStart(draft.autoPost, draft.active, previous, new Date()),
         updatedAt: now(),
         deleted: false,
       })
       await reload()
       notify(draft.editingId ? '定期項目を更新しました' : '定期項目を追加しました')
       autoSync()
+      if (!account?.token) await recordDueItems()
       return true
     },
-    [autoSync, notify, paymentMethods, reload],
+    [account, autoSync, notify, paymentMethods, recordDueItems, reload],
   )
+
+  /** 手動のままの項目をまとめて自動登録に切り替える。今日より前の登録日の分はさかのぼらない。 */
+  const automateRecurringTemplates = useCallback(async () => {
+    await db.transaction('rw', db.recurringTemplates, async () => {
+      const manual = await db.recurringTemplates.filter((row) => !row.deleted && row.active && !row.autoPostFromMillis).toArray()
+      await db.recurringTemplates.bulkPut(manual.map((row) => ({
+        ...row, autoPostFromMillis: automaticStart(true, true, row, new Date()), updatedAt: now(),
+      })))
+    })
+    await reload()
+    notify('これからの登録日に自動で登録します')
+    autoSync()
+    if (!account?.token) await recordDueItems()
+  }, [account, autoSync, notify, recordDueItems, reload])
 
   const deleteRecurringTemplate = useCallback(
     async (template: RecurringTemplate) => {
@@ -1672,7 +1723,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       ),
       recurringTemplates: recurringTemplates.map(
-        ({ id, title, amountYen, category, type, paymentMethodId, dayOfMonth, active }) => ({
+        ({ id, title, amountYen, category, type, paymentMethodId, dayOfMonth, active, autoPostFromMillis }) => ({
           id,
           title,
           amountYen,
@@ -1681,6 +1732,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           paymentMethodId,
           dayOfMonth,
           active,
+          autoPostFromMillis: autoPostFromMillis ?? 0,
         }),
       ),
       budgets: budgets.map(({ id, monthKey, category, amountYen }) => ({
@@ -1805,6 +1857,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             paymentMethodId: String(o.paymentMethodId ?? ''),
             dayOfMonth: Number(o.dayOfMonth ?? 1),
             active: Boolean(o.active ?? true),
+            autoPostFromMillis: Number(o.autoPostFromMillis ?? 0) || 0,
             updatedAt: ts,
             deleted: false,
           }),
@@ -2092,6 +2145,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     deletePrepaidCharge,
     saveRecurringTemplate,
     deleteRecurringTemplate,
+    automateRecurringTemplates,
     registerRecurringTemplates,
     copyBudgets,
     registerRecurringTemplate,

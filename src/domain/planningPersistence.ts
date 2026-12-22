@@ -1,7 +1,7 @@
 import { db, type KakeiboDB } from '../db.ts'
 import { sameRecord } from '../sync/records.ts'
 import { newId, TYPE_EXPENSE, TYPE_INCOME, type Budget, type Expense, type RecurringTemplate } from '../types.ts'
-import { buildBudgetCopyPlan, findEquivalentRecurringEntry, isPlanningAmount, isRecurringDue, recurringDueDate, recurringSource, type BulkPlanningResult } from './planning.ts'
+import { automaticMonths, buildBudgetCopyPlan, findEquivalentRecurringEntry, isPlanningAmount, isRecurringDue, recurringDueDate, recurringSource, type BulkPlanningResult } from './planning.ts'
 
 const validMonth = (key: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(key)
 const counts = (reviewed: number, added: number): BulkPlanningResult => ({ added, skipped: reviewed - added })
@@ -37,7 +37,7 @@ export async function copyMissingBudgets(
 
 /** Only write rows that still match the confirmation. Re-read in a single transaction across tabs. */
 export async function postRecurring(
-  reviewed: RecurringTemplate[], year: number, month: number, mode: 'batch' | { reviewedEquivalent?: Expense },
+  reviewed: RecurringTemplate[], year: number, month: number, mode: 'batch' | 'automatic' | { reviewedEquivalent?: Expense },
   database: KakeiboDB = db, today = new Date(),
 ) {
   if (!Number.isSafeInteger(year) || year < 1 || year > 9999 || !Number.isInteger(month) || month < 1 || month > 12) throw new Error('対象月を確認してください')
@@ -49,7 +49,8 @@ export async function postRecurring(
     const priorById = new Map(expenses.map(e => [e.id, e]))
     const usedSources = new Set(expenses.filter(row => !row.deleted).map(row => row.source))
     const prepaid = new Map<string, number>()
-    if (mode === 'batch' && templates.some(t => t && methods.get(t.paymentMethodId)?.type === 'prepaid')) {
+    const bulk = typeof mode === 'string'
+    if (bulk && templates.some(t => t && methods.get(t.paymentMethodId)?.type === 'prepaid')) {
       const change = (id: string, amount: number) => prepaid.set(id, (prepaid.get(id) ?? 0) + amount)
       for (const charge of await database.prepaidCharges.toArray()) if (!charge.deleted) {
         change(charge.prepaidMethodId, charge.amountYen)
@@ -65,15 +66,17 @@ export async function postRecurring(
       const source = recurringSource(t.id, year, month)
       const prior = priorById.get(source)
       if (usedSources.has(source) || source.length > 128 || (prior && (!prior.deleted || prior.source !== source))) continue
-      if (mode === 'batch' && !isRecurringDue(year, month, t.dayOfMonth, today)) continue
+      // A deleted entry was removed on purpose; only a person may record it again.
+      if (mode === 'automatic' && prior) continue
+      if (bulk && !isRecurringDue(year, month, t.dayOfMonth, today)) continue
       const equivalent = findEquivalentRecurringEntry(t, expenses, year, month)
-      if (equivalent && (mode === 'batch' || !mode.reviewedEquivalent || !sameRecord(mode.reviewedEquivalent, equivalent))) continue
+      if (equivalent && (typeof mode === 'string' || !mode.reviewedEquivalent || !sameRecord(mode.reviewedEquivalent, equivalent))) continue
       const method = t.type === TYPE_EXPENSE ? methods.get(t.paymentMethodId) : undefined
       if (t.type === TYPE_EXPENSE && !method) continue
       const account = method && !['prepaid', 'credit'].includes(method.type) ? method.cashAccountId || '' : ''
       if (account && !accounts.has(account)) continue
       // A historical manual entry can precede a top-up correction. Never do this in bulk.
-      if (mode === 'batch' && method?.type === 'prepaid') {
+      if (bulk && method?.type === 'prepaid') {
         const balance = prepaid.get(method.id) ?? 0
         if (t.amountYen > balance) continue
         prepaid.set(method.id, balance - t.amountYen)
@@ -89,4 +92,25 @@ export async function postRecurring(
     if (rows.length) await database.expenses.bulkPut(rows)
     return counts(reviewed.length, rows.length)
   })
+}
+
+/**
+ * Record what came due since the last visit. The entry ID is made of the item and the
+ * month, so several devices doing this at once still end up with one entry.
+ */
+export async function postAutomaticRecurring(database: KakeiboDB = db, today = new Date()): Promise<number> {
+  const due = new Map<string, { year: number; month: number; templates: RecurringTemplate[] }>()
+  for (const template of await database.recurringTemplates.toArray()) {
+    for (const { year, month } of automaticMonths(template, today)) {
+      const key = `${year}-${month}`
+      due.set(key, { year, month, templates: [...due.get(key)?.templates ?? [], template] })
+    }
+  }
+  let added = 0
+  for (const { year, month, templates } of due.values()) {
+    const recorded = await database.expenses.bulkGet(templates.map((template) => recurringSource(template.id, year, month)))
+    const open = templates.filter((_, index) => !recorded[index])
+    if (open.length) added += (await postRecurring(open, year, month, 'automatic', database, today)).added
+  }
+  return added
 }

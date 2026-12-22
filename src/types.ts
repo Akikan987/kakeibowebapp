@@ -86,6 +86,8 @@ export interface RecurringTemplate extends SyncBase {
   paymentMethodId: string
   dayOfMonth: number
   active: boolean
+  /** この時刻以降に来た登録日の分を自動で記録する。0・未設定は手動。 */
+  autoPostFromMillis?: number
 }
 
 export interface Budget extends SyncBase {

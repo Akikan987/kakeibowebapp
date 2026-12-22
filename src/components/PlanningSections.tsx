@@ -71,6 +71,7 @@ export function PlanningSections() {
   const expenseRows = recurringRows.filter(({ template }) => template.active && template.type !== TYPE_INCOME)
   const pausedRows = recurringRows.filter(({ template }) => !template.active)
   const dueRows = recurringRows.filter(({ template, due, registered }) => template.active && due && !registered)
+  const hasManual = recurringRows.some(({ template }) => template.active && !template.autoPostFromMillis)
   const blockedRows = dueRows.filter((row) => row.equivalent || row.missingPayment)
   const candidates = dueRows.filter((row) => !row.equivalent && !row.missingPayment)
 
@@ -84,6 +85,7 @@ export function PlanningSections() {
     paymentMethodId: template?.paymentMethodId ?? s.paymentMethods[0]?.id ?? DEFAULT_CASH_METHOD_ID,
     dayOfMonth: template?.dayOfMonth ?? 1,
     active: template?.active ?? true,
+    autoPost: template ? !!template.autoPostFromMillis : true,
   })
   async function runPlanningWrite(action: () => Promise<unknown>, errorMessage: string) {
     if (workPending.current) return
@@ -104,7 +106,7 @@ export function PlanningSections() {
     return <li className="planning-recurring__row" key={template.id}>
       <div className="planning-recurring__entry">
         <strong>{template.title}</strong>
-        <small>{date.getDate()}日 · {template.category}</small>
+        <small>{date.getDate()}日 · {template.category}{template.active && template.autoPostFromMillis ? ' · 自動' : ''}</small>
       </div>
       <strong className="planning-recurring__amount">{yen(template.amountYen)}</strong>
       <div className="planning-recurring__actions">
@@ -220,6 +222,7 @@ export function PlanningSections() {
         </>}
       <div className="planning-section__toolbar">
         <Button variant="outline" startIcon={<IonIcon icon={add} aria-hidden="true" />} onClick={() => editTemplate()}>定期項目を追加</Button>
+        {hasManual && <Button variant="text" disabled={working} onClick={() => void runPlanningWrite(s.automateRecurringTemplates, '自動登録に切り替えられませんでした')}>すべて自動登録にする</Button>}
       </div>
     </section>
 
@@ -354,8 +357,13 @@ function RecurringModal({ draft, onChange, onClose, onSave }: { draft: Recurring
         {!s.paymentMethods.some((method) => method.id === draft.paymentMethodId) && <option value={draft.paymentMethodId} disabled>未設定</option>}
         {s.paymentMethods.map((method) => <option key={method.id} value={method.id}>{method.name}</option>)}
       </SelectField>}
-      <IonToggle checked={draft.active} labelPlacement="start" onIonChange={(event) => patch({ active: event.detail.checked })}>毎月の候補に表示する</IonToggle>
-      <Typography variant="caption" color="text.secondary">予算画面で登録を確定すると、その月の明細に追加されます。</Typography>
+      <IonToggle checked={draft.active} labelPlacement="start" onIonChange={(event) => patch({ active: event.detail.checked })}>この項目を使う</IonToggle>
+      {draft.active && <IonToggle checked={draft.autoPost} labelPlacement="start" onIonChange={(event) => patch({ autoPost: event.detail.checked })}>登録日に自動で登録する</IonToggle>}
+      <Typography variant="caption" color="text.secondary">{!draft.active
+        ? '停止中は明細に登録しません。'
+        : draft.autoPost
+          ? '今日以降の登録日に、アプリを開いたとき明細へ追加します。同じ内容を記録済みの月や、プリペイドの残高が足りない月は追加しません。'
+          : '予算画面で登録を確定すると、その月の明細に追加されます。'}</Typography>
       <Stack direction="row" spacing={1.5}>
         <Button variant="outline" onClick={onClose}>キャンセル</Button>
         <Button onClick={save}>保存</Button>

@@ -456,6 +456,7 @@ const recurringTemplateOut = (r: RecurringTemplate): Raw => ({
   payment_method_id: r.paymentMethodId,
   day_of_month: r.dayOfMonth,
   active: r.active,
+  ...(r.autoPostFromMillis !== undefined ? { auto_post_from_millis: r.autoPostFromMillis } : {}),
 })
 const recurringTemplateIn = (r: Raw): RecurringTemplate => ({
   ...baseIn(r),
@@ -466,6 +467,7 @@ const recurringTemplateIn = (r: Raw): RecurringTemplate => ({
   paymentMethodId: String(r.payment_method_id ?? ''),
   dayOfMonth: Number(r.day_of_month ?? 1),
   active: Boolean(r.active),
+  autoPostFromMillis: Number(r.auto_post_from_millis ?? 0),
 })
 
 const budgetOut = (b: Budget): Raw => ({
