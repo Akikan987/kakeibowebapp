@@ -54,6 +54,17 @@ test('APIへ全件と省略フラグを送り、旧APIの全件応答と新API�
   assert.deepEqual(response.changes, changes())
   assert.equal(response.debts[0].remaining, 80)
   assert.equal(response.serverTime, 100)
+  assert.deepEqual(response.notices, []) // 旧サーバーは返さない
+})
+
+test('サーバーが取り消した削除の説明と、直せない矛盾の説明を受け取る', async (t) => {
+  let status = 200
+  t.mock.method(globalThis, 'fetch', async () => status === 200
+    ? Response.json({ server_time: 1, changes: {}, notices: ['口座「A」は削除を取り消しました'] })
+    : Response.json({ detail: '返金か割り勘の金額を直してください' }, { status }))
+  assert.deepEqual((await apiSync('test-token', 0, changes())).notices, ['口座「A」は削除を取り消しました'])
+  status = 422
+  await assert.rejects(apiSync('test-token', 0, changes()), { status: 422, detail: '返金か割り勘の金額を直してください' })
 })
 
 test('新しいローカル編集を保持し、同時刻の変更・削除・新規だけを適用する', () => {

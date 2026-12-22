@@ -564,6 +564,7 @@ export async function apiSync(
   return {
     serverTime: Number(res.server_time ?? 0),
     settlementAccountsSupported: res.settlement_accounts_version === 1,
+    notices: ((res.notices ?? []) as unknown[]).map(String),
     invitations: ((res.invitations ?? []) as Raw[]).map((r): SplitInvitation => ({ id: String(r.id), memberId: String(r.member_id), direction: r.direction === 'incoming' ? 'incoming' : 'outgoing', nickname: String(r.nickname), status: r.status as SplitInvitation['status'], legacy: r.legacy === true, updatedAt: Number(r.updated_at) })),
     changes: {
       cashAccounts: (ch.cash_accounts ?? []).map(cashAccountIn),

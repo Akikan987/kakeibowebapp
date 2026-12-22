@@ -28,6 +28,8 @@ export const SYNC_TABLE_NAMES = [
 
 export interface SyncResult {
   settlementAccountsSupported: boolean
+  /** 端末間の矛盾を直した内容 */
+  notices: string[]
   serverTime: number
   changes: SyncTables
   debts: Debt[]

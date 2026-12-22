@@ -12,7 +12,7 @@ interface GuestTransfer { source: string; target: string; presetTime: number; ne
 type LocalMetadata = Pick<Storage, 'getItem' | 'setItem'>
 
 /** Old metadata belongs only to the ledger it described, including any unsynced changes. */
-export function ledgerSetting(name: string, setting: 'syncPending' | 'lastSync' | 'guestCategoryPresets') {
+export function ledgerSetting(name: string, setting: 'syncPending' | 'lastSync' | 'guestCategoryPresets' | 'defaultMethodsReleased') {
   return 'kakeibo.ledger:' + name + '.' + setting
 }
 

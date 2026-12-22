@@ -71,6 +71,7 @@ import {
   db,
   dedupeCategories,
   seedCategoriesIfEmpty,
+  releaseUntouchedDefaultMethods,
   seedPaymentMethodsIfEmpty,
 } from './db'
 import { computeCardWithdrawals, computePrepaidBalances } from './payments'
@@ -202,6 +203,8 @@ interface Store {
   syncing: boolean
   hasPendingChanges: boolean
   syncError: boolean
+  /** 接続ではなく記録の内容が原因で同期できないときの説明 */
+  syncProblem: string
   // メッセージ
   message: { text: string; kind: 'ok' | 'error'; action?: { label: string; onClick: () => void } } | null
   clearMessage: () => void
@@ -347,6 +350,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => localStorage.getItem(LS_DIRTY) === '1',
   )
   const [syncError, setSyncError] = useState(false)
+  const [syncProblem, setSyncProblem] = useState('')
   const [message, setMessage] = useState<Store['message']>(null)
 
   const syncingRef = useRef(false)
@@ -490,6 +494,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(LS_LAST_SYNC, String(res.serverTime))
         setLastSync(res.serverTime)
         setSyncError(false)
+        setSyncProblem('')
         if (changeVersionRef.current === versionAtStart) {
           localStorage.removeItem(LS_DIRTY)
           setHasPendingChanges(false)
@@ -497,10 +502,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await reload()
         // 重複整理で消した分をサーバーにも伝える
         if (deduped) pendingSyncRef.current = true
-        if (showMessage) notify('同期しました')
+        // 削除を取り消した場合は、自動同期でも知らせる
+        if (res.notices.length) notify(res.notices.join('。\n'))
+        else if (showMessage) notify('同期しました')
         return true
       } catch (err) {
         setSyncError(true)
+        setSyncProblem(err instanceof ApiError && err.status === 422 ? err.detail : '')
         if (err instanceof ApiError && err.status === 401 && readAccount()?.token === token && readAccount()?.uid === ownerUid) {
           // トークン無効 → ローカルは残したままログイン画面へ
           localStorage.removeItem(LS_ACCOUNT)
@@ -547,6 +555,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         localStorage.setItem(pageSetting('guestCategoryPresets'), String(defaults[0]?.updatedAt ?? '1'))
       }
       await seedPaymentMethodsIfEmpty()
+      if (!localStorage.getItem(pageSetting('defaultMethodsReleased'))) {
+        await releaseUntouchedDefaultMethods()
+        localStorage.setItem(pageSetting('defaultMethodsReleased'), '1')
+      }
       await reload()
       let savedAccount = readAccount()
       const legacyToken = savedAccount?.token
@@ -2033,6 +2045,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     syncing,
     hasPendingChanges,
     syncError,
+    syncProblem,
     message,
     clearMessage,
     notify,

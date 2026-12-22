@@ -4,7 +4,7 @@ import { arrowDown, arrowUp, desktopOutline, moonOutline, personOutline, sunnyOu
 import EditRoundedIcon from '@mui/icons-material/EditRounded'
 import EmailRoundedIcon from '@mui/icons-material/EmailRounded'
 import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded'
-import { Box, CardContent, Stack, Typography } from '@mui/material'
+import { Alert, Box, CardContent, Stack, Typography } from '@mui/material'
 import { Button, Card, Divider, Field, LargeTitle, Modal, Screen, SectionHeader, formatDateTime } from '../components/ui'
 import { NavigationRow, SectionPageHeader, useSectionNavigation } from '../components/SectionNavigation'
 import { BackupImport } from '../components/BackupImport'
@@ -126,7 +126,8 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
           </Stack>
           {s.loggedIn && s.account && <Box sx={{ mt: 1.5 }}>
             <Typography variant="caption" color="text.secondary">最終同期: {formatDateTime(s.lastSync)}</Typography>
-            {s.hasPendingChanges && <IonChip className="settings-sync-status" color={s.syncError ? 'danger' : 'warning'}>{s.syncError ? '未同期の変更があります（接続を確認してください）' : '未同期の変更があります'}</IonChip>}
+            {s.syncProblem && <Alert severity="error" sx={{ mt: 1 }}>{s.syncProblem}</Alert>}
+            {!s.syncProblem && s.hasPendingChanges && <IonChip className="settings-sync-status" color={s.syncError ? 'danger' : 'warning'}>{s.syncError ? '未同期の変更があります（接続を確認してください）' : '未同期の変更があります'}</IonChip>}
           </Box>}
         </CardContent></Card>
         <Card sx={{ overflow: 'hidden' }}>

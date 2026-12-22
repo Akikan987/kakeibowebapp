@@ -385,7 +385,7 @@ export default function App() {
     onWallet: () => setTab('payments'),
   }
   const syncLabel = s.syncing ? '同期中…' : s.syncError
-    ? s.hasPendingChanges ? '未同期（接続待ち）' : '同期を確認'
+    ? s.syncProblem ? '同期できない記録あり' : s.hasPendingChanges ? '未同期（接続待ち）' : '同期を確認'
     : s.hasPendingChanges ? '未同期' : ''
   const syncStatus = s.loggedIn ? syncLabel && <button type="button" disabled={s.syncing} className="kakeibo-sync"
     onClick={() => void s.syncNow(true)} aria-label={s.syncing ? syncLabel : `${syncLabel}・同期を再試行`}>

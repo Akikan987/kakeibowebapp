@@ -155,31 +155,39 @@ export async function removeUnusedGuestPresets(database = db, seededAt?: number)
   })
 }
 
+/** 全端末で同じIDを使う初期値。利用者の編集より必ず古い時刻にし、別端末で変えた名前や口座を上書きしない。 */
+const UNTOUCHED_AT = 1
+const defaultMethods = ([
+  [DEFAULT_CASH_METHOD_ID, '現金', 'cash'],
+  [DEFAULT_OTHER_METHOD_ID, 'その他', 'other'],
+] as const).map(([id, name, type]): PaymentMethod => (
+  { id, name, type, closingDay: 0, paymentDay: 0, updatedAt: UNTOUCHED_AT, deleted: false }
+))
+
 /** 汎用の現金・その他だけを初期投入。カード類は名前と締め日を利用者が登録する。 */
-export async function seedPaymentMethodsIfEmpty() {
-  const count = await db.paymentMethods.filter((method) => !method.deleted).count()
-  if (count > 0) return
-  const ts = now()
-  await db.paymentMethods.bulkPut([
-    {
-      id: DEFAULT_CASH_METHOD_ID,
-      name: '現金',
-      type: 'cash',
-      closingDay: 0,
-      paymentDay: 0,
-      updatedAt: ts,
-      deleted: false,
-    },
-    {
-      id: DEFAULT_OTHER_METHOD_ID,
-      name: 'その他',
-      type: 'other',
-      closingDay: 0,
-      paymentDay: 0,
-      updatedAt: ts,
-      deleted: false,
-    },
-  ])
+export async function seedPaymentMethodsIfEmpty(database = db) {
+  await database.transaction('rw', database.paymentMethods, async () => {
+    if (await database.paymentMethods.filter((method) => !method.deleted).count() > 0) return
+    const previous = await database.paymentMethods.bulkGet(defaultMethods.map((method) => method.id))
+    await database.paymentMethods.bulkPut(defaultMethods.map((method, index) => {
+      const removed = previous[index]
+      // 削除済みの行を戻すときは、その削除より新しくする
+      return removed ? { ...method, updatedAt: Math.max(now(), removed.updatedAt + 1) } : { ...method }
+    }))
+  })
+}
+
+/** 以前の版は初期値に作成時刻を付けていた。未編集のものだけ、一度限り初期値の時刻へ直す。 */
+export async function releaseUntouchedDefaultMethods(database = db) {
+  await database.transaction('rw', database.paymentMethods, async () => {
+    for (const method of defaultMethods) {
+      const row = await database.paymentMethods.get(method.id)
+      if (row && !row.deleted && row.name === method.name && row.type === method.type && !row.closingDay && !row.paymentDay &&
+        !row.cashAccountId && !row.cardLastFour && !row.paymentNetworks?.length) {
+        await database.paymentMethods.update(method.id, { updatedAt: UNTOUCHED_AT })
+      }
+    }
+  })
 }
 
 /**
