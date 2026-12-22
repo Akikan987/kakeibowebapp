@@ -9,8 +9,8 @@
 `security-headers.conf` の既存ディレクティブに次のホストだけを追加する。既存のハッシュや他の制限は残す。
 
 ```diff
--script-src 'self' 'sha256-17/GS9xmnwNIuypSPLWZ5nEJSy0Y9sfpZVZFzzk4bQ0=';
-+script-src 'self' 'sha256-17/GS9xmnwNIuypSPLWZ5nEJSy0Y9sfpZVZFzzk4bQ0=' https://static.cloudflareinsights.com;
+-script-src 'self' 'sha256-4QiciW4gcaFF2sDNyuXJotKfpyaJl5bFUJc4t07xV04=';
++script-src 'self' 'sha256-4QiciW4gcaFF2sDNyuXJotKfpyaJl5bFUJc4t07xV04=' https://static.cloudflareinsights.com;
 -connect-src 'self';
 +connect-src 'self' https://cloudflareinsights.com;
 ```
