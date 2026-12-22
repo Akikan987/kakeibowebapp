@@ -31,6 +31,10 @@ export interface SyncResult {
   /** 端末間の矛盾を直した内容 */
   notices: string[]
   serverTime: number
+  /** Where the next sync continues; '' when the server always answers in full. */
+  cursor: string
+  /** The answer covers every record, not only recent changes. */
+  full: boolean
   changes: SyncTables
   debts: Debt[]
   invitations: SplitInvitation[]

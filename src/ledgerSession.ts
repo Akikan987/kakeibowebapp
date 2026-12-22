@@ -1,5 +1,6 @@
 import { bindPageDatabase, KakeiboDB, seedNewAccountCategories } from './db.ts'
 import { LedgerDirectory, ledgerScope, ledgerSetting, type LedgerBinding } from './ledgerDirectory.ts'
+import { SyncProgressDB } from './sync/delta.ts'
 import type { Account } from './types.ts'
 
 export const ACCOUNT_KEY = 'kakeibo.account'
@@ -7,6 +8,7 @@ const GUEST_SIGN_IN = 'kakeibo.guestSignIn'
 const directory = new LedgerDirectory()
 let page: LedgerBinding
 let expired = false
+let progress: SyncProgressDB
 
 export function readAccount(): Account | null {
   try {
@@ -19,6 +21,7 @@ export function readAccount(): Account | null {
 export const pageMatches = (uid: string | null) => !expired && page?.scope === ledgerScope(uid)
 export const pageIsCurrent = () => pageMatches(readAccount()?.uid ?? null)
 export const pageSetting = (key: Parameters<typeof ledgerSetting>[1]) => ledgerSetting(page.name, key)
+export const pageSyncProgress = () => progress
 export const requestGuestSignIn = () => sessionStorage.setItem(GUEST_SIGN_IN, page.name)
 
 /** Called before any React view, initial sync, or native owner snapshot. */
@@ -34,6 +37,7 @@ export async function openPageLedger() {
   } finally { disk.close() }
   if (!pageIsCurrent()) { restartLedgerPage(); return false }
   bindPageDatabase(page.name, pageIsCurrent)
+  progress = new SyncProgressDB(page.name)
   return true
 }
 

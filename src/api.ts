@@ -518,6 +518,7 @@ export async function apiSync(
   local: SyncTables,
   expectedUid = '',
   settlementAccountsVerified = false,
+  cursor = '',
 ): Promise<SyncResult> {
   const linked = local.settlements.some(row => !row.deleted && row.cashAccountId)
   const checkSupport = (res: Raw) => {
@@ -535,9 +536,10 @@ export async function apiSync(
   const body = {
     since,
     expected_uid: expectedUid,
-    // Full snapshot comparison, but do not echo records already on this device.
-    // Old servers ignore this optional field and return the full response safely.
+    // Do not echo records this request already carries. Servers without these
+    // optional fields ignore them and answer in full, which is always safe.
     omit_unchanged: true,
+    cursor,
     payment_networks_version: 2,
     changes: {
       cash_accounts: local.cashAccounts.map(cashAccountOut),
@@ -571,6 +573,8 @@ export async function apiSync(
   }))
   return {
     serverTime: Number(res.server_time ?? 0),
+    cursor: typeof res.cursor === 'string' ? res.cursor : '',
+    full: res.full !== false,
     settlementAccountsSupported: res.settlement_accounts_version === 1,
     notices: ((res.notices ?? []) as unknown[]).map(String),
     invitations: ((res.invitations ?? []) as Raw[]).map((r): SplitInvitation => ({ id: String(r.id), memberId: String(r.member_id), direction: r.direction === 'incoming' ? 'incoming' : 'outgoing', nickname: String(r.nickname), status: r.status as SplitInvitation['status'], legacy: r.legacy === true, updatedAt: Number(r.updated_at) })),

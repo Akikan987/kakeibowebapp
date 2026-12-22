@@ -38,6 +38,7 @@ import {
   type OcrResult,
 } from './api'
 import { applySyncChanges, readSyncSnapshot } from './sync/local'
+import { exchangeChanges, forgetProgress } from './sync/delta'
 import { reuseUnchangedRows } from './sync/records'
 import { indexSplits, memberBalances, monthlySummary } from './domain/ledger'
 import { clearDrafts, type ExpenseDraft } from './entries/draft'
@@ -54,7 +55,7 @@ export type { ExpenseDraft, DraftSplit } from './entries/draft'
 import { prepareAvatar } from './avatar'
 import { matchesAccountProfileSnapshot, type AccountProfileSnapshot } from './accountProfile'
 import { ACCOUNT_KEY as LS_ACCOUNT, pageIsCurrent, pageMatches, pageSetting, prepareAccountLedger,
-  readAccount, requestGuestSignIn, restartLedgerPage } from './ledgerSession'
+  pageSyncProgress, readAccount, requestGuestSignIn, restartLedgerPage } from './ledgerSession'
 import {
   activeCategories,
   activeBudgets,
@@ -473,15 +474,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       syncingRef.current = true
       setSyncing(true)
       try {
-        const local = await readSyncSnapshot()
         const sameOwner = () => readAccount()?.uid === ownerUid && pageMatches(ownerUid)
-        if (!sameOwner()) return false
-        // 全件照合を維持し、同じ内容の返信だけを省く。
-        // sinceのズレで古いレコードが届かない問題は再導入しない。
-        const res = await apiSync(token, 0, local, ownerUid, verifiedSettlementOwner.current === ownerUid)
-        if (!sameOwner()) return false
-        await applySyncChanges(res.changes)
-        if (!sameOwner()) return false
+        // 変わった記録だけを送り、サーバーの変更番号の続きだけを受け取る。
+        // 端末の時計は使わないので、時刻のズレで古いレコードが届かない問題は起きない。
+        const exchanged = await exchangeChanges(pageSyncProgress(), ownerUid, {
+          read: readSyncSnapshot,
+          apply: applySyncChanges,
+          send: (plan) => apiSync(token, 0, plan.changes, ownerUid, verifiedSettlementOwner.current === ownerUid, plan.cursor),
+          isCurrent: sameOwner,
+        })
+        if (!exchanged) return false
+        const res = exchanged.answer
+        // サーバーに無かった記録（バックアップからの復元後など）は続けて送り直す
+        if (exchanged.unsent) pendingSyncRef.current = true
         verifiedSettlementOwner.current = res.settlementAccountsSupported ? ownerUid : undefined
         setSettlementOwner(verifiedSettlementOwner.current)
 
@@ -851,6 +856,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         rememberAccountDeletion(result)
         if (!pageIsCurrent()) { restartLedgerPage(); return true }
         await clearLocalData(null)
+        await forgetProgress(pageSyncProgress())
         if (account?.uid) clearDrafts(localStorage, account.uid)
         localStorage.removeItem(LS_ACCOUNT)
         localStorage.removeItem(LS_LAST_SYNC)
