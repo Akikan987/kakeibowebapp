@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto'
 const root = new URL('../', import.meta.url)
 const metadata = JSON.parse(await readFile(new URL('public/pr/downloads/android-release.json', root), 'utf8'))
 const nativeMetadata = JSON.parse(await readFile(new URL('public/pr/downloads/native-release.json', root), 'utf8'))
+const kotlinMetadata = JSON.parse(await readFile(new URL('public/pr/downloads/kotlin-release.json', root), 'utf8'))
 // native/ is deliberately excluded from the Web image, including all private signing files.
 const release = process.argv.includes('--public-only')
   ? { applicationId: 'com.kakeibodata.kakeibo.app', versionCode: metadata.versionCode, versionName: metadata.versionName }
@@ -28,15 +29,22 @@ assert.match(nativeMetadata.versionName, /^\d+\.\d+\.\d+$/)
 assert.ok(Number.isSafeInteger(nativeMetadata.versionCode) && nativeMetadata.versionCode > 0)
 assert.equal(nativeMetadata.file, `kakeibo-native-${nativeMetadata.versionName}.apk`)
 assert.notEqual(nativeMetadata.certificateSha256, metadata.certificateSha256)
+assert.equal(kotlinMetadata.packageName, 'com.kakeibodata.kakeibo.android')
+assert.equal(kotlinMetadata.mode, 'kotlin')
+assert.match(kotlinMetadata.versionName, /^\d+\.\d+\.\d+$/)
+assert.ok(Number.isSafeInteger(kotlinMetadata.versionCode) && kotlinMetadata.versionCode > 0)
+assert.equal(kotlinMetadata.file, `kakeibo-android-native-${kotlinMetadata.versionName}.apk`)
+assert.equal(new Set([metadata, nativeMetadata, kotlinMetadata].map((item) => item.certificateSha256)).size, 3)
 const nginx = await readFile(new URL('nginx.conf', root), 'utf8')
 assert.match(nginx, /location = \/\.well-known\/assetlinks\.json/)
 assert.match(nginx, /location \^~ \/pr\/downloads\//)
 assert.match(nginx, /application\/vnd\.android\.package-archive apk/)
 const guide = await readFile(new URL('public/pr/install.html', root), 'utf8')
-for (const artifact of [metadata, nativeMetadata]) {
+// The guide offers only the Kotlin app; the earlier APKs stay available at their old addresses.
+assert.deepEqual([...guide.matchAll(/\/downloads\/([^"]+\.apk)/g)].map((match) => match[1]), [kotlinMetadata.file])
+for (const artifact of [metadata, nativeMetadata, kotlinMetadata]) {
   assert.match(artifact.sha256, /^[a-f0-9]{64}$/)
   assert.match(artifact.certificateSha256, /^(?:[A-F0-9]{2}:){31}[A-F0-9]{2}$/)
-  assert.ok(guide.includes(`/downloads/${artifact.file}`))
   const apk = await readFile(new URL(`public/pr/downloads/${artifact.file}`, root))
   assert.equal(apk.length, artifact.bytes)
   assert.equal(apk.readUInt32LE(0), 0x04034b50, 'APK must be a ZIP, never an HTML error page')

@@ -66,10 +66,14 @@ test('署名鍵とパスワードは非公開・既存の署名を無断で上�
   assert.doesNotMatch(script, /Write-Output[^\n]*\$env:KAKEIBO_ANDROID_STORE_PASSWORD/)
 })
 
-test('既存PWA導線を残し、APKの制限と安全な切り替えを案内する', () => {
+test('既存PWA導線を残し、APKは最新のAndroid版だけを安全な切り替え方法とともに案内する', () => {
   const guide = source('public/pr/install.html')
+  const kotlin = JSON.parse(source('public/pr/downloads/kotlin-release.json'))
   assert.match(guide, /id="android-apk"/)
-  assert.ok(guide.includes(`/pr/downloads/${metadata.file}`))
+  assert.deepEqual([...guide.matchAll(/\/downloads\/([^"]+\.apk)/g)].map((match) => match[1]), [kotlin.file])
+  assert.ok(guide.includes(`家計簿 Android ${kotlin.versionName} をダウンロード`))
+  assert.ok(guide.includes('同じアカウントでログイン'))
+  assert.ok(guide.includes('別のアプリ'))
   assert.equal((guide.match(/class="step-number"/g) ?? []).length, 8)
   assert.equal((guide.match(/role="img"/g) ?? []).length, 8)
   assert.ok(guide.includes('Google Play'))
