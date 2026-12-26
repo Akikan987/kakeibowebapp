@@ -4,8 +4,9 @@ import { arrowDown, arrowUp, desktopOutline, moonOutline, personOutline, sunnyOu
 import EditRoundedIcon from '@mui/icons-material/EditRounded'
 import EmailRoundedIcon from '@mui/icons-material/EmailRounded'
 import PhotoCameraRoundedIcon from '@mui/icons-material/PhotoCameraRounded'
+import { visuallyHidden } from '@mui/utils'
 import { Alert, Box, CardContent, Stack, Typography } from '@mui/material'
-import { Button, Card, Divider, Field, LargeTitle, Modal, Screen, SectionHeader, formatDateTime } from '../components/ui'
+import { Button, Card, Divider, Field, Modal, Screen, SectionHeader, formatDateTime } from '../components/ui'
 import { NavigationRow, SectionPageHeader, useSectionNavigation } from '../components/SectionNavigation'
 import { BackupImport } from '../components/BackupImport'
 import { AccountSecurity } from '../components/AccountSecurity'
@@ -118,8 +119,8 @@ export function SettingsScreen({ onImport, onOpenGmailCandidates, requestedSecti
   return (
     <Screen>
       {section === 'index' ? <>
-        <LargeTitle>設定</LargeTitle>
-        <Card sx={{ mb: 2 }}><CardContent>
+        <Typography component="h1" sx={visuallyHidden}>設定</Typography>
+        <Card sx={{ mt: 2, mb: 2 }}><CardContent>
           <Stack direction="row" spacing={1.5} alignItems="center">
             <ProfileAvatar url={s.account?.avatarDataUrl} name={s.account?.nickname} />
             <Box sx={{ minWidth: 0, flex: 1 }}>

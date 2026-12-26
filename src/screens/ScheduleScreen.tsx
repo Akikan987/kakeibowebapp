@@ -1,4 +1,6 @@
 import { useEffect, useId, useMemo, useState } from 'react'
+import { Typography } from '@mui/material'
+import { visuallyHidden } from '@mui/utils'
 import { IonIcon } from '@ionic/react'
 import { alertCircleOutline, basketOutline, calendarOutline, chevronBack, chevronForward, peopleOutline, pieChartOutline, walletOutline } from 'ionicons/icons'
 import { Button, Screen, yen } from '../components/ui'
@@ -125,10 +127,10 @@ export function ScheduleScreen({ onSplit, onWallet, onPlanning, compact = false 
   ]
 
   const content = <section className={`money-schedule${compact ? ' money-schedule--compact' : ''}`} aria-labelledby={headingId}>
-    <header className="money-schedule__title">
-      {compact ? <h2 id={headingId}>お金の予定</h2> : <h1 id={headingId}>お金の予定</h1>}
+    {compact ? <header className="money-schedule__title">
+      <h2 id={headingId}>お金の予定</h2>
       <IonIcon icon={calendarOutline} aria-hidden="true" />
-    </header>
+    </header> : <Typography component="h1" id={headingId} sx={visuallyHidden}>お金の予定</Typography>}
 
     <div className="money-schedule__months">
       <button type="button" aria-label="前の月" disabled={selectedMonth === thisMonth} onClick={() => setMonthIndex(selectedMonth - 1)}><IonIcon icon={chevronBack} aria-hidden="true" /></button>

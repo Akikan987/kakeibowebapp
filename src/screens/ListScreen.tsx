@@ -260,7 +260,11 @@ export function ListScreen({ onAddExpense, onEdit, onDuplicate }: {
             <IonIcon slot="start" icon={copyOutline} aria-hidden="true" />
             <IonLabel>複製</IonLabel>
           </IonItem>
-          <IonItem button type="button" lines="none" className="history-delete" aria-label={`${menuExpense.title}を削除`} onClick={() => { setEntryMenuId(null); setPendingDelete(menuExpense) }}>
+          <IonItem button type="button" lines="none" className="history-delete" aria-label={`${menuExpense.title}を削除`} onClick={() => {
+            setEntryMenuId(null)
+            if (s.splitsOfExpense(menuExpense.id).length > 0) setPendingDelete(menuExpense)
+            else void s.deleteExpense(menuExpense)
+          }}>
             <IonIcon slot="start" icon={trashOutline} aria-hidden="true" />
             <IonLabel>削除</IonLabel>
           </IonItem>

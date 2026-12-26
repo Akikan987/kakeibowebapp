@@ -31,6 +31,24 @@
   font-size: inherit;
 }
 
+.ledger-card ion-item {
+  --background: var(--kakeibo-surface);
+  --color: var(--kakeibo-text);
+}
+
+/* The global reset removes the padding Ionic puts on the host. */
+.ledger-card ion-chip {
+  height: auto;
+  min-height: 1.5rem;
+  margin-inline-end: 0;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.75rem;
+}
+
+.ledger-card ion-chip.chip-outline {
+  border: 1px solid var(--kakeibo-border);
+}
+
 .ledger-divider {
   margin: 0 16px;
   border: 0;

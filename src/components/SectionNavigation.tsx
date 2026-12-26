@@ -48,8 +48,12 @@ export function useSectionNavigation<T extends string>(root: T) {
   return { section, parentSection, openSection }
 }
 
-export function NavigationRow({ title, description, onClick, icon, badge }: {
-  title: string; description?: string; onClick: () => void; icon?: ReactNode; badge?: string | number
+export function NavigationRow({ title, description, onClick, icon, badge, count }: {
+  title: string; description?: string; onClick: () => void; icon?: ReactNode
+  /** Something to act on. */
+  badge?: string | number
+  /** How many there are; shown quietly. */
+  count?: string | number
 }) {
   return (
     <IonItem button type="button" detail detailIcon={chevronForward} lines="none" className="ledger-nav-row" onClick={onClick}>
@@ -58,6 +62,7 @@ export function NavigationRow({ title, description, onClick, icon, badge }: {
         <strong>{title}</strong>
         {description && <p>{description}</p>}
       </IonLabel>
+      {count !== undefined && <span slot="end" className="ledger-nav-count">{count}</span>}
       {badge !== undefined && <IonBadge slot="end">{badge}</IonBadge>}
     </IonItem>
   )

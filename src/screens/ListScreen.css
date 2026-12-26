@@ -77,7 +77,7 @@
   color: var(--kakeibo-text);
 }
 
-.history-filter-header ion-label {
+.history-filters .history-filter-header ion-label {
   display: flex;
   gap: 0.375rem 1rem;
   align-items: baseline;
@@ -187,6 +187,8 @@
   display: block;
   color: var(--kakeibo-muted);
   font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .history-delete {

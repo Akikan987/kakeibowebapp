@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import { visuallyHidden } from '@mui/utils'
 import { IonBadge, IonIcon, IonItem, IonLabel, IonList } from '@ionic/react'
 import { createOutline, personAddOutline, trashOutline } from 'ionicons/icons'
 import { Box, CardContent, Stack, Typography } from '@mui/material'
-import { Button, Card, Divider, Field, LargeTitle, Modal, Notice, Screen, SectionHeader, formatDateTime, fromLocalInput, toLocalInput, yen } from '../components/ui'
+import { Button, Card, Divider, Field, Modal, Notice, Screen, SectionHeader, formatDateTime, fromLocalInput, toLocalInput, yen } from '../components/ui'
 import { LedgerIconButton } from '../components/LedgerControls'
 import { SelectField } from '../components/SelectField'
 import { useStore } from '../store'
@@ -150,7 +151,7 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
 
   return (
     <Screen>
-      {section === 'overview' ? <LargeTitle>割り勘</LargeTitle> : <SectionPageHeader title={sectionTitles[section]} parentLabel={sectionTitles[parentSection]} onParentChange={onParentChange} />}
+      {section === 'overview' ? <Typography component="h1" sx={visuallyHidden}>割り勘</Typography> : <SectionPageHeader title={sectionTitles[section]} parentLabel={sectionTitles[parentSection]} onParentChange={onParentChange} />}
       {section === 'overview' && <>
       {payable.length > 0 && <>
         <SectionHeader>あなたが払う分</SectionHeader>
@@ -165,7 +166,7 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
           <Stack spacing={1} sx={{ p: 3 }}>
             <Stack direction="row" alignItems="center" useFlexGap flexWrap="wrap" gap={1}>
               <Typography fontWeight={600}>{balance.name}</Typography>
-              <IonBadge color={balance.linkedUid ? 'primary' : 'medium'}>{balance.linkedUid ? '共有中' : '自分だけ'}</IonBadge>
+              <IonBadge className="ledger-status-badge" color={balance.linkedUid ? 'primary' : 'medium'}>{balance.linkedUid ? '共有中' : '自分だけ'}</IonBadge>
             </Stack>
             <Typography variant="h6" color={balance.remaining > 0 ? 'success.main' : 'text.secondary'}>{receivedBalanceText(balance.remaining)}</Typography>
             <Typography variant="body2" color="text.secondary">割当 {yen(balance.charged)} ・ 清算済 {yen(balance.settled)}</Typography>
@@ -178,9 +179,9 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
       })}</Card> : payable.length === 0 && <Card><CardContent><Typography fontWeight={600}>未清算の割り勘はありません</Typography><Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{s.members.length ? '清算済みの相手は「メンバー」から確認できます。' : 'メンバーを追加し、支出の登録画面から負担額を割り当てられます。'}</Typography></CardContent></Card>}
       <SectionHeader>管理・履歴</SectionHeader>
       <Card>
-        <NavigationRow title="メンバー" description="追加・名前の変更・相手ごとの明細" badge={`${s.members.length}人`} onClick={() => openSection('members')} /><Divider />
+        <NavigationRow title="メンバー" description="追加・名前の変更・相手ごとの明細" count={`${s.members.length}人`} onClick={() => openSection('members')} /><Divider />
         <NavigationRow title="共有の招待・承認" description={pendingInvitations ? `招待が${pendingInvitations}件届いています` : '招待を送る・共有状況を確認する'} badge={pendingInvitations || undefined} onClick={() => openSection('sharing')} /><Divider />
-        <NavigationRow title="清算履歴" description="受け取った記録を確認する" badge={s.settlements.length} onClick={() => openSection('history')} />
+        <NavigationRow title="清算履歴" description="受け取った記録を確認する" count={s.settlements.length} onClick={() => openSection('history')} />
       </Card>
       </>}
 
@@ -191,7 +192,7 @@ export function SplitScreen({ onParentChange }: { onParentChange: (label: string
         return <Box key={member.id}>{index > 0 && <Divider />}<Stack spacing={1} sx={{ p: 3 }}>
           <Stack direction="row" useFlexGap flexWrap="wrap" alignItems="center" gap={1}>
             <Typography fontWeight={600}>{member.name}</Typography>
-            <IonBadge color={member.linkedUid ? 'primary' : 'medium'}>{member.linkedUid ? '共有中' : '自分だけ'}</IonBadge>
+            <IonBadge className="ledger-status-badge" color={member.linkedUid ? 'primary' : 'medium'}>{member.linkedUid ? '共有中' : '自分だけ'}</IonBadge>
           </Stack>
           <Typography variant="body2" color="text.secondary">{receivedBalanceText(balance?.remaining ?? 0)}</Typography>
           <Stack direction="row" justifyContent="flex-end" spacing={0.5}>

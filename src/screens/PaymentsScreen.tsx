@@ -100,10 +100,10 @@ export function PaymentsScreen({ onParentChange }: { onParentChange: (label: str
         <PaymentOverview schedule={displayWithdrawals} initialLimit={3} onSelect={(row) => setDetailKey(withdrawalKey(row.methodId, row.withdrawalAtMillis))}>
           <SectionHeader>管理</SectionHeader>
           <Card>
-            <NavigationRow title="口座・財布" description="残高、引き落とし口座、振替" icon={<AccountBalanceWalletRoundedIcon />} badge={s.cashAccounts.length} onClick={() => navigateTo('accounts')} />
-            <NavigationRow title="カード・決済方法" description="カード、現金、プリペイドの登録" icon={<CreditCardRoundedIcon />} badge={s.paymentMethods.length} onClick={() => navigateTo('methods')} />
+            <NavigationRow title="口座・財布" description="残高、引き落とし口座、振替" icon={<AccountBalanceWalletRoundedIcon />} count={s.cashAccounts.length} onClick={() => navigateTo('accounts')} />
+            <NavigationRow title="カード・決済方法" description="カード、現金、プリペイドの登録" icon={<CreditCardRoundedIcon />} count={s.paymentMethods.length} onClick={() => navigateTo('methods')} />
             <NavigationRow title="引き落としカレンダー" description="月ごとの予定と日別の明細" icon={<CalendarMonthRoundedIcon />} onClick={() => navigateTo('calendar')} />
-            <NavigationRow title="チャージ履歴" icon={<HistoryRoundedIcon />} badge={s.prepaidCharges.length} onClick={() => navigateTo('charges')} />
+            <NavigationRow title="チャージ履歴" icon={<HistoryRoundedIcon />} count={s.prepaidCharges.length} onClick={() => navigateTo('charges')} />
           </Card>
         </PaymentOverview>
 
@@ -118,7 +118,7 @@ export function PaymentsScreen({ onParentChange }: { onParentChange: (label: str
                   <Typography variant="caption" color="text.secondary">チャージ {yen(balance.charged)} ・ 利用 {yen(balance.spent)}</Typography>
                 </Box>
                 <Typography fontWeight={700} color="primary.main" sx={{ flexShrink: 0 }}>{yen(balance.balance)}</Typography>
-                <IonButton size="small" fill="clear" onClick={() => setChargeDraft(emptyCharge(balance.methodId))}>チャージ</IonButton>
+                <IonButton size="small" fill="clear" style={{ minHeight: 44 }} onClick={() => setChargeDraft(emptyCharge(balance.methodId))}>チャージ</IonButton>
               </Stack>
             </Box>)}
           </Card>

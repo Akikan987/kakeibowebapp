@@ -5,6 +5,7 @@ import { chevronBack, chevronForward } from 'ionicons/icons'
 import { yen } from './ui'
 
 const COLORS = ['#3B82D0', '#65A57A', '#DDA052', '#D76D72', '#9A82BD', '#55A5AD']
+const OTHER_COLOR = '#8E97A3'
 const percent = new Intl.NumberFormat('ja-JP', { style: 'percent', maximumFractionDigits: 1 })
 
 export function CategoryChart({
@@ -25,7 +26,7 @@ export function CategoryChart({
   const slices = data.map((item, index) => {
     const start = angle
     angle += (item.total / total) * 360
-    return { ...item, color: COLORS[index % COLORS.length], start, end: angle }
+    return { ...item, color: COLORS[index] ?? OTHER_COLOR, start, end: angle }
   })
 
   const point = (degrees: number) => {

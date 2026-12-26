@@ -35,7 +35,7 @@ export function PaymentOverview({ schedule, onSelect, initialLimit = 12, childre
   }, [])
   const overview = useMemo(() => paymentOverview(schedule, timestamp), [schedule, timestamp])
   const list = (rows: ScheduledWithdrawal[]) => rows.map((row) => <IonItem key={withdrawalKey(row.methodId, row.withdrawalAtMillis)} button detail onClick={() => onSelect(row)}>
-    <IonLabel className="payment-summary-label"><Typography fontWeight={700}>{row.methodName}</Typography><Typography variant="body2" color="text.secondary">{fullDate(row.withdrawalAtMillis)}予定</Typography><Typography variant="caption" color="text.secondary">{row.itemCount}件</Typography></IonLabel>
+    <IonLabel className="payment-summary-label"><Typography component="div" fontWeight={700}>{row.methodName}</Typography><Typography component="div" variant="body2" color="text.secondary">{fullDate(row.withdrawalAtMillis)}予定</Typography><Typography component="div" variant="caption" color="text.secondary">{row.itemCount}件</Typography></IonLabel>
     <Stack slot="end" alignItems="flex-end" sx={{ my: 1 }}><Typography fontWeight={600}>{yen(row.amountYen)}</Typography><WithdrawalStatus status={row.status} /></Stack>
   </IonItem>)
   return <>

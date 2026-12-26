@@ -181,6 +181,10 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
     finished.current = true
     onDiscard()
   }
+  const requestDiscard = () => {
+    if (dirty) setConfirmDiscard(true)
+    else discardInput()
+  }
 
   if (recoverable) {
     return <div className="entry-screen-body">
@@ -499,7 +503,7 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
         {s.account && !draft.editingId && <GmailImport mode="candidates" onImport={importGmailDraft} focusRequest={gmailFocusRequest} />}
         <Typography variant="caption" color="text.secondary" className="entry-draft-note">{draftStatus} 画像は保存せず、別端末には同期しません。</Typography>
       </div>
-      <EntrySaveBar disabled={reading || saving} onDiscard={discardInput} onSave={() => void save(draft)}>
+      <EntrySaveBar disabled={reading || saving} onDiscard={requestDiscard} onSave={() => void save(draft)}>
         {saving ? '保存中…' : draft.editingId ? '更新' : '保存'}
       </EntrySaveBar>
       {calculatorOpen && <AmountCalculator label="金額（円）" initial={draft.amountYen} allowNegative={false}
@@ -524,6 +528,15 @@ export function AddScreen({ initial, importKey, onDone, onDiscard, onGmailImport
         <Button onClick={applyReceipt}>{receiptWantsSplit ? '候補を反映して商品を選ぶ' : '候補を入力欄に反映する'}</Button>
         <Button variant="text" onClick={() => setReceiptResult(null)}>反映せず閉じる</Button>
       </Stack></Modal>}
+      {confirmDiscard && <Modal title="入力を破棄しますか？" onClose={() => setConfirmDiscard(false)}>
+        <Stack spacing={2}>
+          <Typography variant="body2">{draft.editingId ? '変更した内容は保存されません。元の明細はそのまま残ります。' : '入力した内容をこの端末から削除します。'}</Typography>
+          <Stack direction="row" spacing={1.5}>
+            <Button variant="outline" onClick={() => setConfirmDiscard(false)}>入力に戻る</Button>
+            <Button color="#D32F2F" onClick={() => { setConfirmDiscard(false); discardInput() }}>破棄する</Button>
+          </Stack>
+        </Stack>
+      </Modal>}
       {receiptSplitOpen && draft.receiptSplit && <ReceiptSplitCalculator value={draft.receiptSplit} totalAmount={draft.amountYen} members={s.members}
         onChange={(value) => patch({ receiptSplit: value })} onTotalChange={(value) => patch({ amountYen: value })} onClose={() => setReceiptSplitOpen(false)}
         onApply={(allocations) => {

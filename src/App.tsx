@@ -122,6 +122,9 @@ export default function App() {
     return () => desktop.removeEventListener('change', update)
   }, [hasTabBar, resolvedMode])
   const [settingsReturnTab, setSettingsReturnTab] = useState<Exclude<Tab, 'settings'>>(shortcutDraft ? lastTab : initialTab)
+  const [sectionOrigin, setSectionOrigin] = useState<'home' | 'schedule' | null>('schedule')
+  const sectionOriginRef = useRef(sectionOrigin)
+  sectionOriginRef.current = sectionOrigin
   const [sectionParentLabel, setSectionParentLabel] = useState<string | null>(null)
   const [settingsPageRequest, setSettingsPageRequest] = useState<{ section: SettingsDestination; revision: number }>({ section: 'index', revision: 0 })
   const [addReturnTab, setAddReturnTab] = useState<MainTab>(lastTab)
@@ -160,6 +163,10 @@ export default function App() {
     if (requestSectionBack(window)) return true
     if (currentTab.current === 'add') {
       closeEntry()
+      return true
+    }
+    if ((currentTab.current === 'planning' || currentTab.current === 'split') && sectionOriginRef.current) {
+      setTab(sectionOriginRef.current)
       return true
     }
     if (currentTab.current !== 'settings') return false
@@ -382,14 +389,18 @@ export default function App() {
     setAddReturnTab(origin)
     setTab('add')
   }
-  const scheduleActions = {
-    onSplit: () => setTab('split'),
+  const openPage = (page: 'planning' | 'split', origin: 'home' | 'schedule') => {
+    setSectionOrigin(origin)
+    setTab(page)
+  }
+  const scheduleActions = (origin: 'home' | 'schedule') => ({
+    onSplit: () => openPage('split', origin),
     onPlanning: (year: number, month: number) => {
       s.selectMonth(year, month)
-      setTab('planning')
+      openPage('planning', origin)
     },
     onWallet: () => setTab('payments'),
-  }
+  })
   const syncLabel = s.syncing ? '同期中…' : s.syncError
     ? s.syncProblem ? '同期できない記録あり' : s.hasPendingChanges ? '未同期（接続待ち）' : '同期を確認'
     : s.hasPendingChanges ? '未同期' : ''
@@ -403,7 +414,7 @@ export default function App() {
     ? tabLabel(addReturnTab)
     : sectionParentLabel ?? (tab === 'settings'
       ? settingsReturnTab === 'add' ? '入力画面' : tabLabel(settingsReturnTab)
-      : null)
+      : (tab === 'planning' || tab === 'split') && sectionOrigin ? tabLabel(sectionOrigin) : null)
   const screenTitle = tab === 'add'
     ? entryTitle || (editDraft?.editingId ? '編集' : editDraft?.type === TYPE_EXPENSE ? '支出を入力' : editDraft?.type === TYPE_INCOME ? '収入を入力' : '記録する')
     : tab === 'settings' ? '設定' : tabLabel(tab)
@@ -447,7 +458,7 @@ export default function App() {
               <IonSkeletonText />
             </div>
           }>
-            {tab === 'home' && <HomeScreen {...scheduleActions}
+            {tab === 'home' && <HomeScreen {...scheduleActions('home')}
               syncStatus={syncStatus}
               onSettings={() => openSettings()}
               onCandidates={openGmailCandidates}
@@ -455,7 +466,7 @@ export default function App() {
               onSchedule={() => setTab('schedule')}
               onEdit={(draft) => editEntry('home', draft)}
               onAddExpense={() => openEntry('home', true)} />}
-            {tab === 'schedule' && <ScheduleScreen {...scheduleActions} />}
+            {tab === 'schedule' && <ScheduleScreen {...scheduleActions('schedule')} />}
             {tab === 'planning' && <PlanningScreen />}
             {(tab === 'list' || (tab === 'add' && addReturnTab === 'list')) && (
               <div key={s.account?.uid ?? 'offline'} hidden={tab !== 'list'}>
@@ -522,7 +533,7 @@ export default function App() {
               <IonIcon icon={add} aria-hidden="true" />記録する
             </button>
             {TABS.map(({ key, label, icon }) => <button type="button" key={key}
-              aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)}>
+              aria-current={tab === key ? 'page' : undefined} onClick={() => { setSectionOrigin(null); setTab(key) }}>
               <IonIcon icon={icon} aria-hidden="true" />{label}
             </button>)}
             {s.loggedIn && <button type="button" onClick={openGmailCandidates}>
@@ -536,7 +547,7 @@ export default function App() {
           <div className="kakeibo-navigation-inner">
             <IonTabBar aria-label="画面を切り替える">
               {MOBILE_TABS.map(({ key, label, icon, selectedIcon }) => {
-                const selected = tab === key || (key === 'home' && tab === 'planning') || (key === 'schedule' && tab === 'split')
+                const selected = tab === key || (key === (sectionOrigin ?? 'schedule') && (tab === 'planning' || tab === 'split'))
                 return <IonTabButton key={key} tab={key} selected={selected} onClick={() => setTab(key)}>
                   <IonIcon icon={selected ? selectedIcon ?? icon : icon} aria-hidden="true" />
                   <IonLabel>{label}</IonLabel>

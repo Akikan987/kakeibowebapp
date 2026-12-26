@@ -30,6 +30,20 @@
   color: var(--kakeibo-muted);
 }
 
+.ledger-nav-count {
+  flex-shrink: 0;
+  margin-inline-start: 0.5rem;
+  color: var(--kakeibo-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-status-badge {
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
 .ledger-nav-row ion-badge {
   flex-shrink: 0;
   min-width: 1.75rem;

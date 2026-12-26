@@ -79,6 +79,7 @@ input[type="number"] {
   --ion-color-primary-tint: #1a75d1;
   --ion-background-color: var(--kakeibo-surface);
   --ion-text-color: var(--kakeibo-text);
+  --ion-text-color-rgb: 29, 29, 31;
   --ion-font-family: inherit;
   /* The app shell owns this spacing. Ionic overlays can still use their own inset aliases. */
   --kakeibo-safe-top: env(safe-area-inset-top, 0px);
@@ -98,6 +99,7 @@ input[type="number"] {
   --kakeibo-muted: #b4c2d7;
   --kakeibo-border: #293951;
   --kakeibo-toolbar-bg: #152d48;
+  --ion-text-color-rgb: 245, 245, 247;
   --ion-color-primary: #91b7ff;
   --ion-color-primary-rgb: 145, 183, 255;
   --ion-color-primary-contrast: #102238;
@@ -330,7 +332,7 @@ html[data-theme] body {
 }
 .kakeibo-header::after { display: none; }
 .kakeibo-toolbar ion-button { --color: var(--kakeibo-text); }
-.kakeibo-app:is([data-screen="list"], [data-screen="payments"]):not([data-subpage]) .kakeibo-toolbar-title {
+.kakeibo-app:is([data-screen="list"], [data-screen="schedule"], [data-screen="payments"]):not([data-subpage]) .kakeibo-toolbar-title {
   font-size: 1.5rem;
   letter-spacing: -.025em;
 }
