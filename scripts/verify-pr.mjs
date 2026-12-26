@@ -47,11 +47,15 @@ for (const page of ['index.html', 'social-og.html', 'social-square.html', 'insta
   }
 }
 const ctas = [...html.matchAll(/<a\b[^>]*class="[^"]*\bbutton\b[^"]*"[^>]*>/g)]
-assert.equal(ctas.length, 4)
-for (const [tag] of ctas) assert(tag.includes('href="https://app.kakeibodata.com/"'), 'CTA targets public app')
-for (const text of ['月間予算', '定期項目は自動登録ではありません', '引き落としカレンダー', '確定請求額', '円グラフ', 'CSV', 'ログインとオンライン接続']) {
+const appCtas = ctas.filter(([tag]) => tag.includes('href="https://app.kakeibodata.com/"'))
+const androidCtas = ctas.filter(([tag]) => tag.includes('href="./install.html#android-apk"'))
+assert(appCtas.length >= 3, 'The Web app is reachable throughout the page')
+assert(androidCtas.length >= 2, 'The Android app is reachable from the hero and the comparison')
+assert.equal(appCtas.length + androidCtas.length, ctas.length, 'Buttons only open the app or the Android guide')
+for (const text of ['月間予算', '登録日を過ぎてアプリを開くと、明細に追加', '引き落としカレンダー', '確定請求額', '円グラフ', 'CSV', 'ログインとオンライン接続', '自動連携ではありません', '金額と記録は架空']) {
   assert(html.includes(text), 'Required feature or caveat: ' + text)
 }
+assert(!html.includes('自動登録ではありません'), 'Recurring items are recorded automatically since 2026-12')
 assert(!html.includes('1タップで記録'))
 assert(!html.includes('kakeibo-hero.png'))
 for (const internalContent of ['家計簿を紹介する', 'SNSで使える紹介画像', 'media-section', 'media-title', 'PNGを保存', 'download=']) {
@@ -65,16 +69,16 @@ assert(html.includes('aria-label="ページ内メニュー"'), 'Mobile navigatio
 assert(!/<script\b(?![^>]*\bsrc=)|\son[a-z]+\s*=/i.test(html), 'No inline scripts or handlers')
 assert.equal((html.match(/<script\b/g) ?? []).length, 1, 'Only the local menu behavior script')
 assert(html.includes('<script src="./menu.js?v=20261111" defer></script>'))
-assert(css.includes('min-height:44px'), 'Touch targets remain at least 44px')
+assert(/min-height:\s*44px/.test(css), 'Touch targets remain at least 44px')
 for (const id of ['pricing', 'faq', 'gmail']) assert(ids.includes(id), 'Information section: ' + id)
 assert(html.includes('アカウントなしで使う'), 'Entry label agrees with app')
-const screenNames = ['overview', 'budget', 'payments', 'history', 'split']
+const screenNames = ['home', 'plan', 'budget', 'wallet', 'split', 'history', 'android-home']
 const pictures = [...html.matchAll(/<picture\b[^>]*>([\s\S]*?)<\/picture>/g)]
-assert.equal(pictures.length, screenNames.length, 'Five actual application captures')
+assert.equal(pictures.length, screenNames.length, 'Actual application captures')
 for (const [index, name] of screenNames.entries()) {
   const markup = pictures[index][1]
   for (const scheme of ['light', 'dark']) {
-    const file = 'screen-20261111-' + name + '-' + scheme + '.webp'
+    const file = 'screen-20261226-' + name + '-' + scheme + '.webp'
     assert(markup.includes(file), name + ': ' + scheme + ' screenshot source')
     const metadata = await sharp(resolve(publicRoot, 'pr/assets', file)).metadata()
     assert.equal(metadata.format, 'webp', file)
@@ -85,7 +89,7 @@ for (const [index, name] of screenNames.entries()) {
   assert(/alt="[^"]+"/.test(img), name + ': descriptive alternative text')
   assert(img.includes('width="780"') && img.includes('height="1640"'), name + ': reserved layout dimensions')
   assert(img.includes('decoding="async"'), name + ': asynchronous decoding')
-  if (name === 'overview') assert(img.includes('fetchpriority="high"'), 'Hero prioritized')
+  if (name === 'home') assert(img.includes('fetchpriority="high"'), 'Hero prioritized')
   else assert(img.includes('loading="lazy"'), name + ': below-fold loading')
 }
 
@@ -97,18 +101,23 @@ assert.deepEqual(gmailParagraphHashes, ["bf10aab9b4facfdde1dc35238a534ef51726158
 assert(html.includes('運営者が承認した少数の利用者に限って試験提供'), 'Gmail remains limited trial access')
 const presetCount = CARD_PRESETS.length
 assert(html.includes(presetCount + '件のカード候補'), 'Card candidate count agrees with source')
+const release = JSON.parse(await readFile(resolve(publicRoot, 'pr/downloads/kotlin-release.json'), 'utf8'))
+assert(html.includes('機能の違い（Android版 ' + release.versionName + '）'), 'Comparison names the offered Android version: recheck the table when it changes')
 const cssResult = transformSync(css, { loader: 'css', minify: true })
 assert.equal(cssResult.warnings.length, 0, 'CSS parses without warnings')
 const guide = await readFile(resolve(publicRoot, 'pr/install.html'), 'utf8')
 const guideCss = await readFile(resolve(publicRoot, 'pr/install.css'), 'utf8')
 assert.equal(transformSync(guideCss, { loader: 'css', minify: true }).warnings.length, 0)
+assert(guide.includes(release.sha256), 'Published SHA-256 matches the offered APK')
+assert(guide.includes((release.bytes / 1e6).toFixed(1) + ' MB'), 'Published size matches the offered APK')
+assert(guide.includes('name="color-scheme" content="light dark"'), 'Installation guide follows the dark theme')
 assert.equal((guide.match(/class="step-number"/g) ?? []).length, 8, 'Four steps per platform')
 assert.equal((guide.match(/role="img"/g) ?? []).length, 8, 'Eight labelled instructional diagrams')
 for (const copy of ['Google Chrome', 'Safari', 'Webアプリとして開く', 'アクションを編集', 'この説明ページではなく', '実際のスクリーンショットではありません', 'バックアップではありません']) {
   assert(guide.includes(copy), 'Installation guide: ' + copy)
 }
 assert(!guide.includes('rel="manifest"'), 'Do not install the guide itself')
-assert((html.match(/href="\.\/install.html"/g) ?? []).length >= 3, 'Guide available from navigation, hero and start section')
+assert((html.match(/href="\.\/install.html"/g) ?? []).length >= 2, 'Guide available from navigation and start section')
 for (const [, tag] of guide.matchAll(/(<a\b[^>]*target="_blank"[^>]*>)/g)) assert(tag.includes('rel="noopener"'))
 for (const [file, width, height] of [
   ['og.png', 1200, 630],
@@ -122,4 +131,4 @@ for (const [file, width, height] of [
   assert.equal(metadata.height, height, file)
   assert.equal(metadata.format, file.endsWith('.webp') ? 'webp' : 'png', file)
 }
-console.log('PR checks passed: HTML structure, local links/assets, 4 app CTAs, current feature copy, card count, CSS syntax, 15 image sizes/formats, installation guide with 8 diagrams and mobile navigation.')
+console.log('PR checks passed: HTML structure, local links/assets, app and Android buttons, current feature copy, card count, Android version/size/hash, CSS syntax, image sizes/formats, installation guide with 8 diagrams and mobile navigation.')

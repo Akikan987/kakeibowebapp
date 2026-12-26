@@ -1,16 +1,18 @@
-.install-guide .device-links {
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-}
 .apk-card {
   display: grid;
   gap: 24px;
   padding: clamp(20px, 4vw, 32px);
   border: 1px solid var(--line);
   border-radius: 24px;
-  background: #fff;
+  background: var(--paper);
   overflow-wrap: anywhere;
 }
+.apk-card { gap: 14px; }
 .apk-card p { margin: 0; }
+.apk-card h3 { margin-top: 14px; font-size: 1.0625rem; }
+.apk-get { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 8px; }
+.apk-get p { color: var(--muted); font-size: .875rem; }
+.apk-card .hash { font-family: ui-monospace, Consolas, monospace; font-size: .8125rem; overflow-wrap: anywhere; }
 .apk-download {
   width: fit-content;
   max-width: 100%;

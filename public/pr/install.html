@@ -3,15 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="color-scheme" content="light" />
-  <meta name="theme-color" content="#F7F9FC" />
-  <title>ホーム画面に追加する方法｜家計簿</title>
-  <meta name="description" content="家計簿をホーム画面に追加する方法を、AndroidのGoogle Chrome・iPhoneのSafari別に図解。メニューの場所から追加後の起動まで案内します。" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" content="#EDF1F7" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#091324" media="(prefers-color-scheme: dark)" />
+  <title>スマホに入れる方法｜家計簿</title>
+  <meta name="description" content="家計簿をスマホに入れる方法。Android版アプリ（APK）のインストールと、Web版をAndroidのGoogle Chrome・iPhoneのSafariでホーム画面に追加する手順を図解します。" />
   <link rel="canonical" href="https://app.kakeibodata.com/pr/install.html" />
   <link rel="icon" href="./assets/app-icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=20260904" />
-  <link rel="stylesheet" href="./install.css?v=20260904-1" />
-  <link rel="stylesheet" href="./android-install.css?v=20261027-2" />
+  <link rel="stylesheet" href="./styles.css?v=20261226" />
+  <link rel="stylesheet" href="./install.css?v=20261226" />
+  <link rel="stylesheet" href="./android-install.css?v=20261226" />
 </head>
 <body class="install-guide">
   <a class="skip-link" href="#main">本文へ移動</a>
@@ -21,24 +22,44 @@
   </header>
   <main id="main" class="wrap guide-main">
     <div class="guide-heading">
-      <p class="eyebrow">毎日の家計簿を、もっと開きやすく</p>
-      <h1>ホーム画面に追加</h1>
-      <p>スマホのホーム画面に「家計簿」のアイコンを置くと、<br />次からはタップするだけで開けます。</p>
+      <h1>スマホに入れる</h1>
+      <p>Androidは専用アプリとWeb版のどちらか、iPhoneはWeb版を使います。どちらも同じアカウントで同期できます。</p>
     </div>
-    <nav class="device-links" aria-label="お使いのスマホを選ぶ">
-      <a href="#android"><span class="device-label">Android</span><span>Google Chrome の手順 <b aria-hidden="true">↓</b></span></a>
-      <a href="#iphone"><span class="device-label">iPhone</span><span>Safari の手順 <b aria-hidden="true">↓</b></span></a>
-      <a href="#android-apk"><span class="device-label">Android APK</span><span>APKを直接インストール <b aria-hidden="true">↓</b></span></a>
+    <nav class="device-links" aria-label="入れ方を選ぶ">
+      <a href="#android-apk"><span class="device-label">Android版アプリ</span><span>APKをダウンロードして入れる。ウィジェットやお知らせを使いたい方に。</span></a>
+      <a href="#android"><span class="device-label">Web版（Android）</span><span>Google Chromeからホーム画面に追加する。</span></a>
+      <a href="#iphone"><span class="device-label">Web版（iPhone）</span><span>Safariからホーム画面に追加する。</span></a>
     </nav>
+    <section id="android-apk" class="platform-section apk-section" aria-labelledby="android-apk-title">
+      <div class="platform-heading"><h2 id="android-apk-title">Android版アプリ</h2><a href="./index.html#compare">Web版との機能の違い</a></div>
+      <div class="apk-card">
+        <p>Android 8.0以降で使える専用アプリです。ホーム画面のウィジェット、引き落とし日のお知らせ、対応するカードの利用通知からの入力補助を、設定から有効にできます。Google Playからの配信ではなく、このページからAPKをダウンロードしてインストールします。iPhoneにはインストールできません。</p>
+        <div class="apk-get"><a class="button apk-download" href="./downloads/kakeibo-android-native-0.10.1.apk">家計簿 Android 0.10.1 をダウンロード <span>APK</span></a>
+        <p>2.8 MB・Android 8.0以降・無料</p></div>
+        <h3>インストールの手順</h3>
+        <ol class="apk-steps">
+          <li>上のボタンからAPKをダウンロードし、ダウンロード完了の通知またはブラウザのダウンロード一覧から開きます。</li>
+          <li>Androidから許可を求められた場合は、表示されたブラウザなど今回のダウンロード元に限って「この提供元を許可」を設定し、インストール後は必要に応じて元に戻します。</li>
+          <li>アプリ名と提供元を確認してインストールします。身に覚えのない提供元表示やセキュリティ警告が出た場合は、許可・回避せずインストールを中止してください。</li>
+        </ol>
+        <h3>Web版の記録を引き継ぐ</h3>
+        <p class="apk-caveat">Web版でログインして同期してから、このアプリに同じアカウントでログインしてください。アカウントを使わない場合は、Web版で書き出したバックアップ（JSON）を、このアプリの「設定」→「データ管理」→「インポート」から読み込めます。</p>
+        <h3>以前の家計簿アプリを使っている方へ</h3>
+        <p id="android-native" class="apk-caveat">以前このページで配布していた「家計簿 Android 1.0.0」「家計簿 Native」とは別のアプリです。上書きの更新にはならず、並んでインストールされます。以前のアプリは、記録を同期し、新しいアプリで見えることを確認するまで削除しないでください。</p>
+        <details class="info-detail"><summary>ダウンロードしたファイルを確認する（SHA-256）</summary><p class="hash">209f51baa65237773185bd2a39382bee39efdfc498a17ba8f548da5b75caad7d</p></details>
+      </div>
+    </section>
+
+    <div id="web" class="web-intro"><h2>Web版をホーム画面に追加</h2><p>ホーム画面に「家計簿」のアイコンを置くと、次からはタップするだけで開けます。</p></div>
     <aside class="before-install" aria-labelledby="before-title">
-      <div><h2 id="before-title">まず「家計簿のアプリ」を開きます</h2><p>追加するのは、この説明ページではなく<strong>アプリの画面</strong>です。AndroidはChrome、iPhoneはSafariで、下のURLを開いてください。</p><p class="app-address">https://app.kakeibodata.com/</p></div>
+      <div><h3 id="before-title">まず「家計簿のアプリ」を開きます</h3><p>追加するのは、この説明ページではなく<strong>アプリの画面</strong>です。AndroidはChrome、iPhoneはSafariで、下のURLを開いてください。</p><p class="app-address">https://app.kakeibodata.com/</p></div>
       <a class="button" href="https://app.kakeibodata.com/" target="_blank" rel="noopener">家計簿を開く <span>別タブ ↗</span></a>
       <p class="browser-note">LINE・Instagram・Xなどのアプリ内で見ている場合は、URLをコピーしてChrome／Safariに貼り付けてください。上のボタンだけではブラウザは切り替わりません。</p>
     </aside>
     <p class="diagram-note">以下は押す場所を示す<strong>操作イメージ（説明用の模式図）</strong>です。実際のスクリーンショットではありません。OS・ブラウザのバージョンや設定で、位置・文言が異なります。</p>
 
     <section id="android" class="platform-section" aria-labelledby="android-title">
-      <div class="platform-heading"><div><p class="eyebrow">Android</p><h2 id="android-title">Google Chromeで追加</h2></div><a href="#iphone">iPhoneの手順へ ↓</a></div>
+      <div class="platform-heading"><h2 id="android-title">Android：Google Chromeで追加</h2><a href="#iphone">iPhoneの手順へ ↓</a></div>
       <ol class="install-steps">
         <li><div class="step-heading"><span class="step-number">1</span><h3>アプリを開き、右の「︙」へ</h3></div>
           <figure class="step-figure"><div class="ui-diagram chrome-diagram" role="img" aria-label="Chromeのアドレスバー右側にある縦3点のメニューを青い枠で強調した図">
@@ -69,7 +90,7 @@
     </section>
 
     <section id="iphone" class="platform-section" aria-labelledby="iphone-title">
-      <div class="platform-heading"><div><p class="eyebrow">iPhone</p><h2 id="iphone-title">Safariで追加</h2></div><a href="#android">Androidの手順へ ↑</a></div>
+      <div class="platform-heading"><h2 id="iphone-title">iPhone：Safariで追加</h2><a href="#android">Androidの手順へ ↑</a></div>
       <ol class="install-steps">
         <li><div class="step-heading"><span class="step-number">1</span><h3>Safariで家計簿を開く</h3></div>
           <figure class="step-figure"><div class="ui-diagram" role="img" aria-label="Safariのアドレス欄にapp.kakeibodata.comを入力して家計簿アプリを開く図">
@@ -97,21 +118,6 @@
         </li>
       </ol>
       <p class="source-note">手順の参考：<a href="https://support.apple.com/ja-jp/guide/iphone/iphea86e5236/ios" target="_blank" rel="noopener">Apple公式：iPhoneのSafariでWebサイトをアプリにする ↗</a></p>
-    </section>
-
-    <section id="android-apk" class="platform-section apk-section" aria-labelledby="android-apk-title">
-      <div class="platform-heading"><div><p class="eyebrow">Android / APK</p><h2 id="android-apk-title">家計簿 Android</h2></div><a href="#android">Chromeで追加する手順へ ↑</a></div>
-      <div class="apk-card">
-        <p>Android専用に作った家計簿アプリです。Android 8.0以降で使えます。ホーム画面のウィジェット、引き落とし日のお知らせ、対応するカードの利用通知からの入力補助を、設定から有効にできます。Google Playからの配信ではなく、このページからAPKをダウンロードしてインストールします。iPhoneにはAPKをインストールできません。</p>
-        <a class="button apk-download" href="./downloads/kakeibo-android-native-0.10.1.apk">家計簿 Android 0.10.1 をダウンロード <span>APK</span></a>
-        <ol class="apk-steps">
-          <li>上のボタンからAPKをダウンロードし、ダウンロード完了の通知またはブラウザのダウンロード一覧から開きます。</li>
-          <li>Androidから許可を求められた場合は、表示されたブラウザなど今回のダウンロード元に限って「この提供元を許可」を設定し、インストール後は必要に応じて元に戻します。</li>
-          <li>アプリ名と提供元を確認してインストールします。身に覚えのない提供元表示やセキュリティ警告が出た場合は、許可・回避せずインストールを中止してください。</li>
-        </ol>
-        <p class="apk-caveat">Web版の記録を引き継ぐには、Web版でログインして同期してから、このアプリに同じアカウントでログインしてください。アカウントを使わない場合は、Web版で書き出したバックアップ（JSON）を、このアプリの「設定」→「データ管理」→「インポート」から読み込めます。</p>
-        <p id="android-native" class="apk-caveat">以前このページで配布していた「家計簿 Android 1.0.0」「家計簿 Native」とは別のアプリです。上書きの更新にはならず、並んでインストールされます。以前のアプリは、記録を同期し、新しいアプリで見えることを確認するまで削除しないでください。</p>
-      </div>
     </section>
 
     <section class="guide-help" aria-labelledby="help-title"><h2 id="help-title">うまく追加できないときは</h2>
