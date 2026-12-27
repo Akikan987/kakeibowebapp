@@ -50,7 +50,7 @@ const ctas = [...html.matchAll(/<a\b[^>]*class="[^"]*\bbutton\b[^"]*"[^>]*>/g)]
 const appCtas = ctas.filter(([tag]) => tag.includes('href="https://app.kakeibodata.com/"'))
 const androidCtas = ctas.filter(([tag]) => tag.includes('href="./install.html#android-apk"'))
 assert(appCtas.length >= 3, 'The Web app is reachable throughout the page')
-assert(androidCtas.length >= 2, 'The Android app is reachable from the hero and the comparison')
+assert(androidCtas.length >= 3, 'The Android app is reachable from the hero, the comparison and the closing')
 assert.equal(appCtas.length + androidCtas.length, ctas.length, 'Buttons only open the app or the Android guide')
 for (const text of ['月間予算', '登録日を過ぎてアプリを開くと、明細に追加', '引き落としカレンダー', '確定請求額', '円グラフ', 'CSV', 'ログインとオンライン接続', '自動連携ではありません', '金額と記録は架空']) {
   assert(html.includes(text), 'Required feature or caveat: ' + text)
@@ -72,7 +72,7 @@ assert(html.includes('<script src="./menu.js?v=20261111" defer></script>'))
 assert(/min-height:\s*44px/.test(css), 'Touch targets remain at least 44px')
 for (const id of ['pricing', 'faq', 'gmail']) assert(ids.includes(id), 'Information section: ' + id)
 assert(html.includes('アカウントなしで使う'), 'Entry label agrees with app')
-const screenNames = ['home', 'plan', 'budget', 'wallet', 'split', 'history', 'android-home']
+const screenNames = ['home', 'plan', 'budget', 'wallet', 'split', 'android-home']
 const pictures = [...html.matchAll(/<picture\b[^>]*>([\s\S]*?)<\/picture>/g)]
 assert.equal(pictures.length, screenNames.length, 'Actual application captures')
 for (const [index, name] of screenNames.entries()) {

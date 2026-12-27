@@ -22,7 +22,7 @@
   <meta name="twitter:description" content="収支・予算・引き落とし・割り勘をひとつに。ブラウザですぐ使える家計簿。" />
   <meta name="twitter:image" content="https://app.kakeibodata.com/og.png?v=20260904" />
   <link rel="icon" href="./assets/app-icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=20261226" />
+  <link rel="stylesheet" href="./styles.css?v=20261227" />
   <script src="./menu.js?v=20261111" defer></script>
 </head>
 <body class="pr-landing">
@@ -30,12 +30,12 @@
   <header class="site-header">
     <a class="brand" href="#top"><img src="./assets/app-icon.svg" alt="" width="36" height="36" /><span>家計簿</span></a>
     <nav class="desktop-nav" aria-label="メインナビゲーション">
-      <a href="#features">できること</a>
+      <a href="#features">できること</a><a href="#how">はじめ方</a>
       <a href="#start">Web版とAndroid版</a>
       <a href="#pricing">料金</a>
       <a href="#faq">よくある質問</a>
     </nav>
-    <details class="mobile-menu"><summary>メニュー</summary><nav aria-label="ページ内メニュー"><a href="#features">できること</a><a href="#start">Web版とAndroid版</a><a href="#pricing">料金</a><a href="#faq">よくある質問</a><a href="./install.html">スマホに入れる方法</a></nav></details>
+    <details class="mobile-menu"><summary>メニュー</summary><nav aria-label="ページ内メニュー"><a href="#features">できること</a><a href="#how">はじめ方</a><a href="#start">Web版とAndroid版</a><a href="#pricing">料金</a><a href="#faq">よくある質問</a><a href="./install.html">スマホに入れる方法</a></nav></details>
     <a class="button small header-cta" href="https://app.kakeibodata.com/">アプリを開く</a>
   </header>
   <main id="main">
@@ -52,54 +52,73 @@
       </div>
     </section>
 
-    <section class="wrap features" id="features" aria-labelledby="features-title">
-      <div class="section-head"><h2 id="features-title">毎日の記録が、<br />来月の見通しになる。</h2><p>画面は実際のWeb版のもので、金額と記録は架空です。</p></div>
-
-      <article class="lead-feature">
-        <div class="feature-copy">
-          <h3>月末に、いくら残るか。</h3>
-          <p>口座の残高と記録した入出金、カードの引き落とし予定から、日ごとの残高の見込みを計算します。残高が足りなくなりそうな日も、先に分かります。</p>
-          <ul class="check-list"><li>口座・財布ごとに見込みを表示</li><li>「これを買ったら？」を試せる買い物シミュレーション</li><li>これからの引き落としを日付順に一覧</li></ul>
-          <p class="note">入力した残高と記録にもとづく見込みです。銀行口座とは連携しません。</p>
+    <div id="features">
+      <section class="story sky" aria-labelledby="story-plan"><div class="wrap story-inner">
+        <div class="story-copy">
+          <h2 id="story-plan">月末に、<br />いくら残るか。</h2>
+          <p>口座の残高と記録した入出金、カードの引き落とし予定から、日ごとの残高を見込みます。足りなくなりそうな日も、先に分かります。</p>
+          <p>「これを買ったら？」を試せる、買い物シミュレーションもあります。</p>
+          <p class="note">入力した残高と記録にもとづく見込みです。画面は実際のWeb版で、金額と記録は架空です。</p>
         </div>
-        <figure class="shot"><picture class="screen"><source media="(prefers-color-scheme: dark)" srcset="./assets/screen-20261226-plan-dark.webp" /><img src="./assets/screen-20261226-plan-light.webp" alt="予定画面。1月末までの口座残高の見込みグラフと、これからのカード引き落とし予定を表示" width="780" height="1640" loading="lazy" decoding="async" /></picture></figure>
-      </article>
+        <figure class="phone"><picture class="screen"><source media="(prefers-color-scheme: dark)" srcset="./assets/screen-20261226-plan-dark.webp" /><img src="./assets/screen-20261226-plan-light.webp" alt="予定画面。1月末までの口座残高の見込みグラフと、これからのカード引き落とし予定を表示" width="780" height="1640" loading="lazy" decoding="async" /></picture></figure>
+      </div></section>
+      <section class="story dusk flip" aria-labelledby="story-budget"><div class="wrap story-inner">
+        <div class="story-copy">
+          <h2 id="story-budget">今日、あと<br />いくら使える？</h2>
+          <p>月間予算を、全体と品目別に設定できます。残りの日数で割った「今日の予算目安」が、ホームにも出ます。</p>
+        </div>
+        <figure class="phone"><picture class="screen"><source media="(prefers-color-scheme: dark)" srcset="./assets/screen-20261226-budget-dark.webp" /><img src="./assets/screen-20261226-budget-light.webp" alt="予算画面。残り予算、今日の予算目安、品目別の残額を表示" width="780" height="1640" loading="lazy" decoding="async" /></picture></figure>
+      </div></section>
+      <section class="story mist" aria-labelledby="story-wallet"><div class="wrap story-inner">
+        <div class="story-copy">
+          <h2 id="story-wallet">引き落としに、<br />あわてない。</h2>
+          <p>次の引き落とし額と、7日間・30日間の合計をひと目で確認。引き落としカレンダーでは日付ごとに並び、確定請求額との差額も見比べられます。</p>
+          <p class="note">締め日・引き落とし日は登録内容をもとに計算します。休日による日付調整は行わないため、実際の明細をご確認ください。</p>
+        </div>
+        <figure class="phone"><picture class="screen"><source media="(prefers-color-scheme: dark)" srcset="./assets/screen-20261226-wallet-dark.webp" /><img src="./assets/screen-20261226-wallet-light.webp" alt="財布画面。次の引き落とし額と、7日間・30日間の支払い合計を表示" width="780" height="1640" loading="lazy" decoding="async" /></picture></figure>
+      </div></section>
+      <section class="story pine flip" aria-labelledby="story-split"><div class="wrap story-inner">
+        <div class="story-copy">
+          <h2 id="story-split">立て替えた分も、<br />忘れない。</h2>
+          <p>支出ごとに、相手の負担額を割り当てます。受け取った額を記録すると残額が減り、統計には自分の負担分だけが入ります。</p>
+        </div>
+        <figure class="phone"><picture class="screen"><source media="(prefers-color-scheme: dark)" srcset="./assets/screen-20261226-split-dark.webp" /><img src="./assets/screen-20261226-split-light.webp" alt="割り勘画面。相手ごとに受け取る残額と清算済みの額を表示" width="780" height="1640" loading="lazy" decoding="async" /></picture></figure>
+      </div></section>
+    </div>
 
-      <div class="feature-grid">
-        <article class="feature-card">
-          <div class="feature-copy"><h3>今日、あといくら使える？</h3><p>月間予算を全体と品目別に設定。残りの日数で割った「今日の予算目安」が、ホームにも出ます。</p></div>
-          <figure class="shot crop"><picture class="screen"><source media="(prefers-color-scheme: dark)" srcset="./assets/screen-20261226-budget-dark.webp" /><img src="./assets/screen-20261226-budget-light.webp" alt="予算画面。残り予算、今日の予算目安、品目別の残額を表示" width="780" height="1640" loading="lazy" decoding="async" /></picture></figure>
-        </article>
-        <article class="feature-card">
-          <div class="feature-copy"><h3>カードの引き落としを、まとめて。</h3><p>次の引き落とし額と、7日間・30日間の合計を表示。引き落としカレンダーでは日付ごとに確認でき、確定請求額との差額も見比べられます。</p></div>
-          <figure class="shot crop"><picture class="screen"><source media="(prefers-color-scheme: dark)" srcset="./assets/screen-20261226-wallet-dark.webp" /><img src="./assets/screen-20261226-wallet-light.webp" alt="財布画面。次の引き落とし額と、7日間・30日間の支払い合計を表示" width="780" height="1640" loading="lazy" decoding="async" /></picture></figure>
-        </article>
-        <article class="feature-card">
-          <div class="feature-copy"><h3>立て替えた分も、忘れない。</h3><p>支出ごとに相手の負担額を割り当て。受け取った額を記録すると残額が減り、統計には自分の負担分だけが入ります。</p></div>
-          <figure class="shot crop"><picture class="screen"><source media="(prefers-color-scheme: dark)" srcset="./assets/screen-20261226-split-dark.webp" /><img src="./assets/screen-20261226-split-light.webp" alt="割り勘画面。相手ごとに受け取る残額と清算済みの額を表示" width="780" height="1640" loading="lazy" decoding="async" /></picture></figure>
-        </article>
-        <article class="feature-card">
-          <div class="feature-copy"><h3>あの支出を、すぐ探せる。</h3><p>店名や品目での検索に加えて、期間・金額・決済方法で絞り込み。過去の明細は、今の日時で複製できます。</p></div>
-          <figure class="shot crop"><picture class="screen"><source media="(prefers-color-scheme: dark)" srcset="./assets/screen-20261226-history-dark.webp" /><img src="./assets/screen-20261226-history-light.webp" alt="履歴画面。検索欄と、日付ごとにまとめた明細を表示" width="780" height="1640" loading="lazy" decoding="async" /></picture></figure>
-        </article>
-      </div>
-      <p class="note features-note">銀行・カード会社との自動連携ではありません。締め日・引き落とし日は登録内容をもとに計算し、休日による日付調整は行わないため、実際の明細をご確認ください。</p>
+    <section class="facts" aria-labelledby="facts-title"><div class="wrap">
+      <h2 id="facts-title">準備は、いりません。</h2>
+      <dl class="fact-grid">
+        <div><dt>利用料金</dt><dd>無料</dd></div>
+        <div><dt>アカウント</dt><dd>なしでも使える</dd></div>
+        <div><dt>銀行のログイン情報</dt><dd>不要</dd></div>
+      </dl>
+      <p class="note">銀行・カード会社との自動連携ではありません。口座の残高は、自分で入力して管理します。</p>
+    </div></section>
+
+    <section class="wrap steps-section" id="how" aria-labelledby="how-title">
+      <h2 id="how-title">はじめ方</h2>
+      <ol class="step-grid">
+        <li><h3>ブラウザで開く</h3><p>「アカウントなしで使う」を選ぶと、すぐに始められます。あとからログインして同期もできます。</p></li>
+        <li><h3>支出をひとつ記録する</h3><p>金額と品目を入れて保存します。カードは、締め日と引き落とし日を登録しておくと支払日が出ます。</p></li>
+        <li><h3>予算と残高を入れる</h3><p>月の予算を決めると今日の目安が、口座の残高を入れると月末までの見込みが分かります。</p></li>
+      </ol>
     </section>
 
-    <section class="band" aria-labelledby="record-title"><div class="wrap record-section">
-      <h2 id="record-title">続けるための、小さな工夫。</h2>
+    <section class="wrap record-section" aria-labelledby="record-title">
+      <h2 id="record-title">主な機能</h2>
       <dl class="record-grid">
         <div><dt>レシートを読み取る</dt><dd>写真から店名・合計金額・日付を入力。商品ごとに割り勘もできます。ログインとオンライン接続が必要です。</dd></div>
         <div><dt>毎月の項目は自動で記録</dt><dd>家賃・給与・サブスクを定期項目に登録。登録日を過ぎてアプリを開くと、明細に追加します。手動での登録も選べます。</dd></div>
+        <div><dt>あの支出を、すぐ探せる</dt><dd>店名や品目での検索に加えて、期間・金額・決済方法で絞り込み。過去の明細は、今の日時で複製できます。</dd></div>
         <div><dt>カードの設定を補助</dt><dd>100件のカード候補から、締め日と引き落とし日を入力できます。プリペイドの残高とチャージ元も記録できます。</dd></div>
         <div><dt>収支をグラフで振り返る</dt><dd>日別の棒グラフと品目別の円グラフで、その月の使い方を確認できます。</dd></div>
-        <div><dt>オフラインでも記録</dt><dd>一度開いていれば、通信がなくても端末に記録。ログイン中は、通信が戻ると同期を再試行します。</dd></div>
         <div><dt>データを持ち出せる</dt><dd>明細はCSV、全データはJSONで書き出し。JSONは取り込みもでき、バックアップに使えます。</dd></div>
       </dl>
-    </div></section>
+    </section>
 
-    <section class="wrap start-section" id="start" aria-labelledby="start-title">
-      <div class="section-head"><h2 id="start-title">Web版とAndroid版、<br />どちらでも。</h2><p>同じアカウントでログインすれば、記録は両方に同期されます。残高の見込みや今日の予算目安は、どちらでも使えます。ホーム画面のウィジェットやお知らせを使うなら、Android版がおすすめです。</p></div>
+    <section class="start-section" id="start" aria-labelledby="start-title"><div class="wrap">
+      <div class="section-head"><h2 id="start-title">Webでも、Androidでも、<br />同じ家計簿。</h2><p>残高の見込み、予算、引き落とし、割り勘、レシートの読み取りまで、どちらでも使えます。同じアカウントでログインすれば、記録も同期されます。</p></div>
       <div class="platforms">
         <article class="platform">
           <h3>Web版</h3>
@@ -118,23 +137,16 @@
           <caption id="compare-title">機能の違い（Android版 0.11.0）</caption>
           <thead><tr><th scope="col">機能</th><th scope="col">Web版</th><th scope="col">Android版</th></tr></thead>
           <tbody>
-            <tr><th scope="row">収支・予算・履歴・割り勘の記録</th><td class="yes">あり</td><td class="yes">あり</td></tr>
-            <tr><th scope="row">引き落としカレンダー</th><td class="yes">あり</td><td class="yes">あり</td></tr>
-            <tr><th scope="row">同じアカウントでの同期</th><td class="yes">あり</td><td class="yes">あり</td></tr>
-            <tr><th scope="row">レシートの読み取り</th><td class="yes">あり</td><td class="yes">あり</td></tr>
-            <tr><th scope="row">CSV・JSONの書き出し</th><td class="yes">あり</td><td class="yes">あり</td></tr>
-            <tr><th scope="row">月末までの口座残高の見込み</th><td class="yes">あり</td><td class="yes">あり</td></tr>
-            <tr><th scope="row">買い物シミュレーション</th><td class="yes">あり</td><td class="yes">あり</td></tr>
-            <tr><th scope="row">カード候補から締め日を入力</th><td class="yes">あり</td><td class="yes">あり</td></tr>
-            <tr><th scope="row">パスキー・2段階認証の設定</th><td class="yes">あり</td><td>なし（設定済みの2段階認証には対応）</td></tr>
             <tr><th scope="row">ホーム画面のウィジェット</th><td class="no">なし</td><td class="yes">あり</td></tr>
             <tr><th scope="row">引き落とし日のお知らせ</th><td class="no">なし</td><td class="yes">あり</td></tr>
             <tr><th scope="row">カードの利用通知から入力</th><td class="no">なし</td><td>あり（対応カードのみ）</td></tr>
+            <tr><th scope="row">アプリのホームの並べ替え</th><td class="yes">あり</td><td class="no">なし</td></tr>
+            <tr><th scope="row">パスキー・2段階認証の設定</th><td class="yes">あり</td><td>なし（設定済みの2段階認証には対応）</td></tr>
           </tbody>
         </table>
       </div>
       <p class="note">アカウントを使わない場合、記録はその端末だけに保存され、ブラウザの閲覧データやアプリを削除すると消えます。大切なデータは、ログインして同期するかバックアップを保存してください。</p>
-    </section>
+    </div></section>
 
     <section class="wrap pricing-section" id="pricing" aria-labelledby="pricing-title">
       <h2 id="pricing-title">現在は無料で使えます。</h2>
@@ -168,7 +180,10 @@
       </div>
     </section>
 
-    <section class="closing"><div class="wrap"><h2>まずは、今日の支出をひとつ。</h2><a class="button on-scene" href="https://app.kakeibodata.com/">ブラウザで使う</a></div></section>
+    <section class="closing" aria-labelledby="closing-title">
+      <img class="hero-scene" src="./assets/hero-lake-20261226.webp" alt="" width="1920" height="640" loading="lazy" decoding="async" />
+      <div class="wrap"><h2 id="closing-title">まずは、<br />今日の支出をひとつ。</h2><p>登録せずに、無料で始められます。</p><div class="hero-actions"><a class="button on-scene" href="https://app.kakeibodata.com/">ブラウザで使う</a><a class="button ghost" href="./install.html#android-apk">Android版を入手</a></div></div>
+    </section>
   </main>
   <footer class="wrap">
     <a class="brand" href="#top"><img src="./assets/app-icon.svg" alt="" width="36" height="36" /><span>家計簿</span></a>
