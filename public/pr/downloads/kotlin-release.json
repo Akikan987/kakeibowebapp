@@ -1,11 +1,11 @@
 {
-  "file": "kakeibo-android-native-0.10.1.apk",
+  "file": "kakeibo-android-native-0.11.0.apk",
   "mode": "kotlin",
   "packageName": "com.kakeibodata.kakeibo.android",
-  "versionCode": 14,
-  "versionName": "0.10.1",
+  "versionCode": 15,
+  "versionName": "0.11.0",
   "minAndroid": "8.0",
-  "bytes": 2820500,
-  "sha256": "209f51baa65237773185bd2a39382bee39efdfc498a17ba8f548da5b75caad7d",
+  "bytes": 2902424,
+  "sha256": "6c275fed67bcd46f13addc1354d75f7faafdd19378d3e41054a26d41e5795820",
   "certificateSha256": "AB:85:48:60:BF:0A:A7:CA:64:13:80:CD:47:7C:AD:51:53:8A:18:0E:EF:76:59:F2:F3:71:C8:88:EC:64:F5:5B"
 }

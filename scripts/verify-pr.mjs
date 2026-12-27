@@ -78,7 +78,7 @@ assert.equal(pictures.length, screenNames.length, 'Actual application captures')
 for (const [index, name] of screenNames.entries()) {
   const markup = pictures[index][1]
   for (const scheme of ['light', 'dark']) {
-    const file = 'screen-20261226-' + name + '-' + scheme + '.webp'
+    const file = (name === 'android-home' ? 'screen-20261227-' : 'screen-20261226-') + name + '-' + scheme + '.webp'
     assert(markup.includes(file), name + ': ' + scheme + ' screenshot source')
     const metadata = await sharp(resolve(publicRoot, 'pr/assets', file)).metadata()
     assert.equal(metadata.format, 'webp', file)
