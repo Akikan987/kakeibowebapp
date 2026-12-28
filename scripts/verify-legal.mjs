@@ -8,6 +8,7 @@ const root = fileURLToPath(new URL('../', import.meta.url))
 const cases = [
   { source: 'PRIVACY_POLICY.md', output: 'privacy.html', canonical: 'https://app.kakeibodata.com/pr/privacy.html' },
   { source: 'TERMS_OF_SERVICE.md', output: 'terms.html', canonical: 'https://app.kakeibodata.com/pr/terms.html' },
+  { source: 'ACCOUNT_DELETION.md', output: 'account-deletion.html', canonical: 'https://app.kakeibodata.com/pr/account-deletion.html' },
 ]
 
 const generatedBefore = await Promise.all(cases.map((item) => readFile(resolve(root, 'public/pr', item.output))))

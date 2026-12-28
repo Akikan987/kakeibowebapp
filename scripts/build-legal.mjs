@@ -8,6 +8,7 @@ const outputDir = resolve(root, 'public/pr')
 const documents = [
   { input: 'PRIVACY_POLICY.md', output: 'privacy.html', title: 'プライバシーポリシー' },
   { input: 'TERMS_OF_SERVICE.md', output: 'terms.html', title: '利用規約' },
+  { input: 'ACCOUNT_DELETION.md', output: 'account-deletion.html', title: 'アカウントとデータの削除' },
 ]
 
 function escapeHtml(value) {
@@ -103,7 +104,7 @@ function renderMarkdown(markdown) {
 
 function page(document, body) {
   const canonical = `https://app.kakeibodata.com/pr/${document.output}`
-  const nav = `<a href="./privacy.html"${document.output === 'privacy.html' ? ' aria-current="page"' : ''}>プライバシーポリシー</a><a href="./terms.html"${document.output === 'terms.html' ? ' aria-current="page"' : ''}>利用規約</a>`
+  const nav = `<a href="./privacy.html"${document.output === 'privacy.html' ? ' aria-current="page"' : ''}>プライバシーポリシー</a><a href="./terms.html"${document.output === 'terms.html' ? ' aria-current="page"' : ''}>利用規約</a><a href="./account-deletion.html"${document.output === 'account-deletion.html' ? ' aria-current="page"' : ''}>アカウントの削除</a>`
   return `<!doctype html>
 <html lang="ja">
 <head>
