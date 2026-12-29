@@ -10,7 +10,7 @@
   <meta name="description" content="家計簿をスマホに入れる方法。Android版アプリ（APK）のインストールと、Web版をAndroidのGoogle Chrome・iPhoneのSafariでホーム画面に追加する手順を図解します。" />
   <link rel="canonical" href="https://app.kakeibodata.com/pr/install.html" />
   <link rel="icon" href="./assets/app-icon.svg" />
-  <link rel="stylesheet" href="./styles.css?v=20261227" />
+  <link rel="stylesheet" href="./styles.css?v=20261229" />
   <link rel="stylesheet" href="./install.css?v=20261226" />
   <link rel="stylesheet" href="./android-install.css?v=20261226" />
 </head>
@@ -23,17 +23,17 @@
   <main id="main" class="wrap guide-main">
     <div class="guide-heading">
       <h1>スマホに入れる</h1>
-      <p>Androidは専用アプリとWeb版のどちらか、iPhoneはWeb版を使います。どちらも同じアカウントで同期できます。</p>
+      <p>AndroidはアプリかWeb版、iPhoneはWeb版を使います。</p>
     </div>
     <nav class="device-links" aria-label="入れ方を選ぶ">
-      <a href="#android-apk"><span class="device-label">Android版アプリ</span><span>APKをダウンロードして入れる。ウィジェットやお知らせを使いたい方に。</span></a>
-      <a href="#android"><span class="device-label">Web版（Android）</span><span>Google Chromeからホーム画面に追加する。</span></a>
-      <a href="#iphone"><span class="device-label">Web版（iPhone）</span><span>Safariからホーム画面に追加する。</span></a>
+      <a href="#android-apk"><span class="device-label">Android版アプリ</span><span>APKをダウンロードして入れる</span></a>
+      <a href="#android"><span class="device-label">Web版（Android）</span><span>Google Chromeでホーム画面に追加</span></a>
+      <a href="#iphone"><span class="device-label">Web版（iPhone）</span><span>Safariでホーム画面に追加</span></a>
     </nav>
     <section id="android-apk" class="platform-section apk-section" aria-labelledby="android-apk-title">
       <div class="platform-heading"><h2 id="android-apk-title">Android版アプリ</h2><a href="./index.html#compare">Web版との機能の違い</a></div>
       <div class="apk-card">
-        <p>Android 8.0以降で使える専用アプリです。ホーム画面のウィジェット、引き落とし日のお知らせ、対応するカードの利用通知からの入力補助を、設定から有効にできます。このページからAPKをダウンロードしてインストールします。iPhoneにはインストールできません。</p>
+        <p>ウィジェットや、引き落とし日のお知らせも使えます。</p>
         <div class="apk-get"><a class="button apk-download" href="./downloads/kakeibo-android-native-0.11.0.apk">家計簿 Android 0.11.0 をダウンロード <span>APK</span></a>
         <p>2.9 MB・Android 8.0以降・無料</p></div>
         <h3>インストールの手順</h3>
@@ -42,12 +42,9 @@
           <li>Androidから許可を求められた場合は、表示されたブラウザなど今回のダウンロード元に限って「この提供元を許可」を設定し、インストール後は必要に応じて元に戻します。</li>
           <li>アプリ名と提供元を確認してインストールします。身に覚えのない提供元表示やセキュリティ警告が出た場合は、許可・回避せずインストールを中止してください。</li>
         </ol>
-        <h3>0.10.0・0.10.1から更新する</h3>
-        <p class="apk-caveat">入っているアプリを消さずに、上の手順で新しいAPKをインストールしてください。上書きで更新され、端末の記録も残ります。</p>
-        <h3>Web版の記録を引き継ぐ</h3>
-        <p class="apk-caveat">Web版でログインして同期してから、このアプリに同じアカウントでログインしてください。アカウントを使わない場合は、Web版で書き出したバックアップ（JSON）を、このアプリの「設定」→「データ管理」→「インポート」から読み込めます。</p>
-        <h3>以前の家計簿アプリを使っている方へ</h3>
-        <p id="android-native" class="apk-caveat">以前このページで配布していた「家計簿 Android 1.0.0」「家計簿 Native」とは別のアプリです。上書きの更新にはならず、並んでインストールされます。以前のアプリは、記録を同期し、新しいアプリで見えることを確認するまで削除しないでください。</p>
+        <details class="info-detail"><summary>0.10.0・0.10.1から更新する</summary><p>入っているアプリを消さずに、上の手順で新しいAPKをインストールしてください。上書きで更新され、端末の記録も残ります。</p></details>
+        <details class="info-detail"><summary>Web版の記録を引き継ぐ</summary><p>Web版でログインして同期してから、このアプリに同じアカウントでログインしてください。アカウントを使わない場合は、Web版で書き出したバックアップ（JSON）を、このアプリの「設定」→「データ管理」→「インポート」から読み込めます。</p></details>
+        <details class="info-detail" id="android-native"><summary>以前の家計簿アプリを使っている方へ</summary><p>以前このページで配布していた「家計簿 Android 1.0.0」「家計簿 Native」とは別のアプリです。上書きの更新にはならず、並んでインストールされます。以前のアプリは、記録を同期し、新しいアプリで見えることを確認するまで削除しないでください。</p></details>
         <details class="info-detail"><summary>ダウンロードしたファイルを確認する（SHA-256）</summary><p class="hash">6c275fed67bcd46f13addc1354d75f7faafdd19378d3e41054a26d41e5795820</p></details>
       </div>
     </section>
@@ -55,24 +52,23 @@
     <section id="google-play-test" class="platform-section apk-section" aria-labelledby="google-play-test-title">
       <div class="platform-heading"><h2 id="google-play-test-title">Google Playのテスト版（テスターの方）</h2></div>
       <div class="apk-card">
-        <p>Google Playでの一般公開に向けて、テスト版を配信しています。参加できるのは、テスターとして登録したGoogleアカウントだけです。Google Playで検索しても表示されないため、下のリンクから参加してください。</p>
+        <p>参加できるのは、テスターとして登録したGoogleアカウントだけです。Google Playの検索には出ません。</p>
         <div class="apk-get"><a class="button apk-download" href="https://play.google.com/apps/testing/com.kakeibodata.kakeibo.android" target="_blank" rel="noopener">Google Playのテストに参加 <span>別タブ ↗</span></a></div>
         <h3>参加の手順</h3>
         <ol class="apk-steps">
           <li>テスターとして登録したGoogleアカウントで上のリンクを開き、テストへの参加を確定します。</li>
           <li>参加できたら、Androidのスマホで<a href="https://play.google.com/store/apps/details?id=com.kakeibodata.kakeibo.android" target="_blank" rel="noopener">Google Playの家計簿のページ ↗</a>を開き、インストールします。</li>
         </ol>
-        <p class="apk-caveat">リンクを開いても参加できないときは、ログイン中のGoogleアカウントが、登録したものと同じか確認してください。</p>
       </div>
     </section>
 
-    <div id="web" class="web-intro"><h2>Web版をホーム画面に追加</h2><p>ホーム画面に「家計簿」のアイコンを置くと、次からはタップするだけで開けます。</p></div>
+    <div id="web" class="web-intro"><h2>Web版をホーム画面に追加</h2></div>
     <aside class="before-install" aria-labelledby="before-title">
       <div><h3 id="before-title">まず「家計簿のアプリ」を開きます</h3><p>追加するのは、この説明ページではなく<strong>アプリの画面</strong>です。AndroidはChrome、iPhoneはSafariで、下のURLを開いてください。</p><p class="app-address">https://app.kakeibodata.com/</p></div>
       <a class="button" href="https://app.kakeibodata.com/" target="_blank" rel="noopener">家計簿を開く <span>別タブ ↗</span></a>
-      <p class="browser-note">LINE・Instagram・Xなどのアプリ内で見ている場合は、URLをコピーしてChrome／Safariに貼り付けてください。上のボタンだけではブラウザは切り替わりません。</p>
+      <p class="browser-note">LINEやXなどのアプリ内で見ている場合は、URLをコピーしてChrome／Safariで開いてください。</p>
     </aside>
-    <p class="diagram-note">以下は押す場所を示す<strong>操作イメージ（説明用の模式図）</strong>です。実際のスクリーンショットではありません。OS・ブラウザのバージョンや設定で、位置・文言が異なります。</p>
+    <p class="diagram-note">図は操作イメージで、実際のスクリーンショットではありません。機種により位置や文言が異なります。</p>
 
     <section id="android" class="platform-section" aria-labelledby="android-title">
       <div class="platform-heading"><h2 id="android-title">Android：Google Chromeで追加</h2><a href="#iphone">iPhoneの手順へ ↓</a></div>
@@ -80,26 +76,26 @@
         <li><div class="step-heading"><span class="step-number">1</span><h3>アプリを開き、右の「︙」へ</h3></div>
           <figure class="step-figure"><div class="ui-diagram chrome-diagram" role="img" aria-label="Chromeのアドレスバー右側にある縦3点のメニューを青い枠で強調した図">
             <div class="diagram-caption">Chrome / アドレスバー付近</div><div class="browser-bar"><span class="url-chip">app.kakeibodata.com</span><span class="tap-target menu-dots">︙</span></div><div class="diagram-app"><img src="../icon.svg" alt="" width="56" height="56" /><b>家計簿</b><span>アプリの画面</span></div><div class="callout">↑ アドレスバーの右のメニュー</div>
-          </div><figcaption>Chromeでアプリを開いてから操作します。</figcaption></figure>
-          <p>画面のアドレスが <strong>app.kakeibodata.com</strong> になっていることを確認し、アドレスバーの右にある縦3点のメニューをタップします。</p>
+          </div></figure>
+          <p><strong>app.kakeibodata.com</strong> を開き、アドレスバーの右の「︙」をタップします。</p>
         </li>
         <li><div class="step-heading"><span class="step-number">2</span><h3>「ホーム画面に追加」を選ぶ</h3></div>
           <figure class="step-figure"><div class="ui-diagram" role="img" aria-label="Chromeのメニュー内のホーム画面に追加を青枠で強調した図">
             <div class="diagram-caption">Chrome / メニュー内の項目</div><div class="menu-sheet"><span class="muted-menu">…</span><div class="tap-target menu-item"><span class="plus-icon">＋</span>ホーム画面に追加</div><span class="muted-menu">…</span></div><div class="callout">この項目をタップ</div>
-          </div><figcaption>見当たらないときはメニューをスクロール。</figcaption></figure>
-          <p>メニューの中から<strong>「ホーム画面に追加」</strong>を探します。「アプリをインストール」と表示される場合は、その項目を選んでください。</p>
+          </div></figure>
+          <p><strong>「ホーム画面に追加」</strong>か「アプリをインストール」を選びます。</p>
         </li>
         <li><div class="step-heading"><span class="step-number">3</span><h3>「インストール」で確定</h3></div>
           <figure class="step-figure"><div class="ui-diagram" role="img" aria-label="家計簿の追加確認画面でインストールを選ぶ図">
             <div class="diagram-caption">追加・インストールの確認</div><div class="confirmation-sheet"><b>家計簿</b><span class="diagram-url">app.kakeibodata.com</span><div class="tap-target mock-action">インストール</div></div><div class="callout">確認が続く場合も、画面に沿って進む</div>
-          </div><figcaption>表示される確認画面は端末により異なります。</figcaption></figure>
-          <p><strong>「インストール」</strong>を選び、確認画面の案内に沿って進めます。「ショートカットを作成」だけの場合は、そちらから「追加」するとChromeで開くショートカットを置けます。</p>
+          </div></figure>
+          <p><strong>「インストール」</strong>を選びます。「ショートカットを作成」だけの場合は、そちらから「追加」します。</p>
         </li>
         <li><div class="step-heading"><span class="step-number">4</span><h3>ホーム画面から家計簿を開く</h3></div>
           <figure class="step-figure"><div class="ui-diagram finished-diagram" role="img" aria-label="ホーム画面に追加された家計簿アイコンをタップする図">
             <div class="diagram-caption">追加後 / ホーム画面</div><div class="home-app"><img src="../icon.svg" alt="" width="76" height="76" /><b>家計簿</b></div><div class="callout">このアイコンから起動できます</div>
-          </div><figcaption>次回からはURLを入力しなくてOK。</figcaption></figure>
-          <p>ホーム画面に戻り、<strong>「家計簿」アイコン</strong>をタップします。見つからなければ、アプリ一覧も確認してください。</p>
+          </div></figure>
+          <p><strong>「家計簿」アイコン</strong>をタップします。なければアプリ一覧を確認してください。</p>
         </li>
       </ol>
       <p class="source-note">手順の参考：<a href="https://support.google.com/chrome/answer/9658361?co=GENIE.Platform%3DAndroid&amp;hl=ja" target="_blank" rel="noopener">Google公式：ウェブアプリを使用する ↗</a> ／ <a href="https://support.google.com/chrome/answer/15085120?co=GENIE.Platform%3DAndroid&amp;hl=ja" target="_blank" rel="noopener">ショートカットの作成 ↗</a></p>
@@ -111,26 +107,26 @@
         <li><div class="step-heading"><span class="step-number">1</span><h3>Safariで家計簿を開く</h3></div>
           <figure class="step-figure"><div class="ui-diagram" role="img" aria-label="Safariのアドレス欄にapp.kakeibodata.comを入力して家計簿アプリを開く図">
             <div class="diagram-caption">Safari / アドレス欄</div><div class="diagram-app"><img src="../icon.svg" alt="" width="56" height="56" /><b>家計簿</b><span>アプリの画面</span></div><div class="tap-target safari-address">app.kakeibodata.com</div><div class="callout">この説明ページではなく、アプリを開く</div>
-          </div><figcaption>アドレス欄が画面上にある場合も同じです。</figcaption></figure>
-          <p>Safariを開き、アドレス欄に <strong>https://app.kakeibodata.com/</strong> を入力します。Safariでこのページを見ている場合は、上の「家計簿を開く」から進めます。</p>
+          </div></figure>
+          <p>アドレス欄に <strong>app.kakeibodata.com</strong> を入力します。</p>
         </li>
         <li><div class="step-heading"><span class="step-number">2</span><h3>「共有」を開く</h3></div>
           <figure class="step-figure"><div class="ui-diagram" role="img" aria-label="Safariのその他メニューから共有を選ぶ流れと、四角から上矢印が出た共有ボタンの図">
             <div class="diagram-caption">Safari / レイアウトにより2通り</div><div class="share-route"><span class="tap-target menu-dots">…</span><span>→</span><span class="tap-target share-label">共有</span></div><span class="route-or">または、共有ボタンを直接タップ</span><div class="share-target tap-target"><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><path d="M10 12H6v16h20V12h-4M16 21V3m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /></svg><span>共有</span></div>
-          </div><figcaption>共有のマークは「四角から上向きの矢印」。</figcaption></figure>
-          <p><strong>「…」（その他）→「共有」</strong>の順にタップします。ツールバーに共有マークが見えている場合は、そのマークを直接タップしてください。</p>
+          </div></figure>
+          <p><strong>「…」→「共有」</strong>の順にタップします。共有マークが見えていれば、直接タップします。</p>
         </li>
         <li><div class="step-heading"><span class="step-number">3</span><h3>「ホーム画面に追加」を選ぶ</h3></div>
           <figure class="step-figure"><div class="ui-diagram" role="img" aria-label="共有メニューを下へスクロールし、ホーム画面に追加を選択する図">
             <div class="diagram-caption">Safari / 共有メニュー内の項目</div><div class="menu-sheet"><span class="muted-menu">↓ 下の項目へスクロール</span><div class="tap-target menu-item"><span class="plus-icon">＋</span>ホーム画面に追加</div></div><div class="callout">見つからない場合は「アクションを編集」</div>
-          </div><figcaption>共有先のアイコン列より下のリストにあります。</figcaption></figure>
-          <p>共有メニューを下へスクロールして<strong>「ホーム画面に追加」</strong>をタップ。なければ一番下の「アクションを編集」から、この項目を追加します。</p>
+          </div></figure>
+          <p>下へスクロールして<strong>「ホーム画面に追加」</strong>をタップ。なければ「アクションを編集」から追加します。</p>
         </li>
         <li><div class="step-heading"><span class="step-number">4</span><h3>名前を確認して「追加」</h3></div>
           <figure class="step-figure"><div class="ui-diagram" role="img" aria-label="追加画面で名前が家計簿であることを確認し、Webアプリとして開くをオンにして右上の追加を押す図">
             <div class="diagram-caption">Safari / 追加前の確認</div><div class="ios-confirm"><div class="ios-confirm-top"><span>確認</span><span class="tap-target add-label">追加</span></div><div class="confirm-app"><img src="../icon.svg" alt="" width="40" height="40" /><b>家計簿</b></div><div class="toggle-row"><span>Webアプリとして開く</span><span class="mock-toggle">オン</span></div></div><div class="callout">名前と設定を確認して、右上の「追加」</div>
-          </div><figcaption>「Webアプリとして開く」は表示される場合にオン。</figcaption></figure>
-          <p>名前が<strong>「家計簿」</strong>になっているか確認し、「Webアプリとして開く」があればオンにします。右上の<strong>「追加」</strong>を押せば完了。ホーム画面のアイコンから起動できます。</p>
+          </div></figure>
+          <p>「Webアプリとして開く」があればオンにして、右上の<strong>「追加」</strong>を押します。</p>
         </li>
       </ol>
       <p class="source-note">手順の参考：<a href="https://support.apple.com/ja-jp/guide/iphone/iphea86e5236/ios" target="_blank" rel="noopener">Apple公式：iPhoneのSafariでWebサイトをアプリにする ↗</a></p>
